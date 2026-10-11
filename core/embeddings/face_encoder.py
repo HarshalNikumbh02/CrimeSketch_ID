@@ -12,6 +12,7 @@ different models are never compared with each other.
 No random numbers are used anywhere in this module.
 """
 import logging
+import threading
 from pathlib import Path
 
 import cv2
@@ -28,6 +29,7 @@ MODEL_HOG = 'hog-fallback'
 _sface = None
 _sface_failed = False
 _hog = None
+_lock = threading.Lock()  # cv2.dnn nets are not thread-safe
 
 
 class EmbeddingModelUnavailable(RuntimeError):
@@ -66,7 +68,8 @@ def active_model():
 def _sface_embedding(face_bgr):
     rec = _load_sface()
     face = cv2.resize(face_bgr, (112, 112), interpolation=cv2.INTER_AREA)
-    feat = rec.feature(face).ravel().astype(np.float32)
+    with _lock:
+        feat = rec.feature(face).ravel().astype(np.float32)
     return feat
 
 

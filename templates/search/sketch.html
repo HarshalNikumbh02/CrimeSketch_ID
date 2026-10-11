@@ -1,13 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}Sketch Search — CrimeSketch-ID{% endblock %}
-{% block extra_css %}
-<style>
-#dropZone{border:2px dashed #adb5bd;border-radius:12px;min-height:200px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s}
-#dropZone.dragover{border-color:#1a3a5c;background:#e8f0fe}
-#imagePreview{max-height:300px;object-fit:contain}
-</style>
-{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
   <div>

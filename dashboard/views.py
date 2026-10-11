@@ -7,14 +7,24 @@ from django.shortcuts import render, redirect
 from accounts.decorators import login_required
 from core.database import get_collection, ping_database
 from core.embeddings.face_encoder import get_encoder_info
+from core.preprocessing.image_preprocessor import detector_name
 
 logger = logging.getLogger(__name__)
 
 
-def index_view(request):
-    if request.mongo_user:
-        return redirect('/dashboard/')
-    return redirect('/login/')
+LANDING_STEPS = [
+    ('Upload or stream', 'A sketch, a photo, or live video from your camera.'),
+    ('Preprocess', 'Decode, validate and normalise the image.'),
+    ('Detect faces', 'Find up to ten faces per frame (YOLO when installed).'),
+    ('Align & crop', 'Level each face using landmarks where available.'),
+    ('Embed', 'A pretrained network turns each face into a vector.'),
+    ('Rank', 'Cosine similarity against stored references, top-K shown.'),
+]
+
+
+def landing_view(request):
+    """Public landing page shown before sign-in."""
+    return render(request, 'landing.html', {'steps': LANDING_STEPS})
 
 
 @login_required
@@ -71,6 +81,7 @@ def dashboard_view(request):
             'recent_searches': recent_searches,
             'type_dist': type_dist,
             'encoder_info': encoder_info,
+            'detector': detector_name(),
             'top_matches': top_matches,
         })
 

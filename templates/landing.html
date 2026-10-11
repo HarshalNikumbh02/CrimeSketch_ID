@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+{% load static %}
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CrimeSketch-ID — Facial similarity ranking</title>
+  <meta name="description" content="Academic demonstration: rank reference faces by similarity to a sketch, photo or live camera.">
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{% static 'css/main.css' %}">
+</head>
+<body class="landing">
+<header class="site-nav" style="background:rgba(255,255,255,.85)">
+  <div class="inner">
+    <a class="brand" href="/"><span class="dot"></span>CrimeSketch-ID</a>
+    <nav class="nav-links d-none d-md-flex"><a href="#how">How it works</a><a href="#features">Features</a><a href="#honest">Responsible use</a></nav>
+    <div class="ms-auto">
+      {% if current_user %}<a href="/dashboard/" class="btn btn-navy btn-sm">Open dashboard</a>
+      {% else %}<a href="/login/" class="btn btn-navy btn-sm">Sign in</a>{% endif %}
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="hero">
+    <div class="reveal">
+      <span class="eyebrow">Academic research demonstration</span>
+      <h1>Rank faces by <em>similarity</em>, live.</h1>
+      <p class="lead">Upload a sketch or point a camera. CrimeSketch-ID finds every face, compares it with a reference database, and ranks the closest candidates — nothing more, nothing claimed.</p>
+      <div class="d-flex flex-wrap gap-2 mt-4">
+        {% if current_user %}<a href="/dashboard/" class="btn btn-navy btn-lg-pill">Open dashboard <i class="bi bi-arrow-right ms-1"></i></a>
+        {% else %}<a href="/login/" class="btn btn-navy btn-lg-pill">Sign in <i class="bi bi-arrow-right ms-1"></i></a>{% endif %}
+        <a href="#how" class="btn btn-outline-secondary btn-lg-pill">How it works</a>
+      </div>
+    </div>
+    <div class="hero-visual reveal" style="--d:150ms" aria-hidden="true">
+      <div class="viewfinder">
+        <span class="bracket tl"></span><span class="bracket tr"></span><span class="bracket bl"></span><span class="bracket br"></span>
+        <svg viewBox="0 0 200 200" fill="none" stroke="#0f0f10" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse cx="100" cy="96" rx="48" ry="62"/>
+          <path d="M70 84q8-7 17 0M113 84q8-7 17 0"/><circle cx="79" cy="88" r="2.4" fill="#0f0f10"/><circle cx="121" cy="88" r="2.4" fill="#0f0f10"/>
+          <path d="M100 92v22q-6 4 0 5"/><path d="M82 136q18 14 36 0"/>
+        </svg>
+        <div class="scanline"></div>
+      </div>
+      <div class="float-card">
+        <div class="r"><b style="color:var(--ink)">#1</b><span class="bar"><i style="width:86%"></i></span></div>
+        <div class="r"><b style="color:var(--ink)">#2</b><span class="bar"><i style="width:64%;animation-delay:.2s"></i></span></div>
+        <div class="r"><b style="color:var(--ink)">#3</b><span class="bar"><i style="width:41%;animation-delay:.4s"></i></span></div>
+        <div class="cap">Illustration only — not real results</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how">
+    <span class="eyebrow">How it works</span>
+    <h2 class="reveal">Six steps from image to ranking.</h2>
+    <div class="steps">
+      {% for t, d in steps %}
+      <div class="step reveal" style="--d:{{ forloop.counter0 }}00ms"><span class="n">0{{ forloop.counter }}</span><h6>{{ t }}</h6><p>{{ d }}</p></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section" id="features">
+    <span class="eyebrow">Features</span>
+    <h2 class="reveal">Small surface, real pipeline.</h2>
+    <div class="features">
+      <div class="feature reveal"><i class="bi bi-image"></i><h6>Sketch &amp; photo search</h6><p>Drop in a sketch or photograph and get the top-K most similar reference persons, with distance and similarity score.</p></div>
+      <div class="feature reveal" style="--d:100ms"><i class="bi bi-camera-video"></i><h6>Continuous live camera</h6><p>No capture button. Faces are detected and matched continuously, up to ten at once, with a YOLO face detector when installed.</p></div>
+      <div class="feature reveal" style="--d:200ms"><i class="bi bi-database"></i><h6>Reference database</h6><p>Candidates, embeddings, searches and results live in MongoDB, with full search history and analytics from real data.</p></div>
+    </div>
+  </section>
+
+  <section class="section" id="honest">
+    <div class="honest">
+      <div><span class="eyebrow">Responsible use</span><h2 class="reveal">Built to be honest about what it is.</h2></div>
+      <ul>
+        <li class="reveal"><i class="bi bi-check2"></i>A similarity score is not a probability of identity and is never legal evidence.</li>
+        <li class="reveal"><i class="bi bi-check2"></i>Only synthetic, consented or appropriately licensed images belong in the reference set.</li>
+        <li class="reveal"><i class="bi bi-check2"></i>Every score comes from a real embedding comparison — nothing is random or hard-coded.</li>
+        <li class="reveal"><i class="bi bi-check2"></i>Accuracy is only reported after you run an evaluation on your own dataset.</li>
+      </ul>
+    </div>
+    <div class="cta-band reveal">
+      <h2>Ready to try it?</h2>
+      {% if current_user %}<a href="/dashboard/" class="btn btn-lg-pill">Open dashboard</a>{% else %}<a href="/login/" class="btn btn-lg-pill">Sign in</a>{% endif %}
+    </div>
+  </section>
+</div>
+
+<footer><div class="wrap">CrimeSketch-ID · AI-Powered Facial Sketch and Live Face Similarity Matching System · This system is an academic/research demonstration for facial similarity ranking. Similarity scores do not constitute identity verification, criminal identification, or legal evidence.</div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="{% static 'js/ui.js' %}"></script>
+</body>
+</html>

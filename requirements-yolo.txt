@@ -1,0 +1,3 @@
+-r requirements.txt
+# Optional: YOLOv8-face live detection (installs PyTorch, ~200 MB+ on Windows)
+ultralytics>=8.3

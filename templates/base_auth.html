@@ -2,38 +2,29 @@
 <html lang="en">
 {% load static %}
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}CrimeSketch-ID{% endblock %}</title>
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="{% static 'css/main.css' %}">
-  <link rel="icon" type="image/png" href="{% static 'images/favicon.png' %}?v=1">
 </head>
-<body class="bg-light-gray d-flex justify-content-center align-items-center min-vh-100 m-0">
-<div class="container w-100">
-  <div class="row justify-content-center">
-    <div class="col-md-5 col-lg-4">
-      <div class="card shadow-lg border-0 rounded-4">
-        <div class="card-header bg-navy text-white text-center py-3 rounded-top-4">
-          <small class="text-muted-light">ACADEMIC RESEARCH SYSTEM</small>
-        </div>
-        <div class="card-body p-4">
-          {% for message in messages %}
-          <div class="alert alert-{{ message.tags }} alert-dismissible fade show py-2" role="alert">
-            {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-          </div>
-          {% endfor %}
-          {% block auth_content %}{% endblock %}
-        </div>
-        <div class="card-footer text-center py-2 bg-light rounded-bottom-4">
-          <small class="text-muted-light">&copy; 2026 CrimeSketch-ID. All rights reserved.</small>
-        </div>
-      </div>
+<body>
+<div class="auth-wrap">
+  <div>
+    <div class="auth-card">
+      <a class="brand" href="/"><span class="dot"></span>CrimeSketch-ID</a>
+      {% for message in messages %}
+      <div class="alert alert-{{ message.tags }} py-2 mt-3 mb-0">{{ message }}</div>
+      {% endfor %}
+      {% block auth_content %}{% endblock %}
     </div>
+    <p class="text-center small text-muted mt-3 mb-0"><a href="/"><i class="bi bi-arrow-left"></i> Back to home</a></p>
+    <p class="text-center text-muted mt-2" style="font-size:.7rem;max-width:400px">Academic research demonstration only. Similarity scores do not constitute identity verification, criminal identification, or legal evidence.</p>
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="{% static 'js/ui.js' %}"></script>
 </body>
 </html>

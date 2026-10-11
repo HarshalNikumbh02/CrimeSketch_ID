@@ -1,163 +1,55 @@
 {% extends 'base.html' %}
 {% block title %}Dashboard — CrimeSketch-ID{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-  <div>
-    <h4 class="fw-bold mb-1"><i class="bi bi-speedometer2 me-2 text-accent"></i>Dashboard</h4>
-    <p class="text-muted small mb-0">System overview and recent activity</p>
-  </div>
-  <div class="d-flex gap-2">
-    <a href="/search/sketch/" class="btn btn-navy btn-sm"><i class="bi bi-search me-1"></i>Sketch Search</a>
-    <a href="/search/live/" class="btn btn-outline-secondary btn-sm"><i class="bi bi-camera-video me-1"></i>Live Camera</a>
-  </div>
-</div>
-
-<!-- Stats Cards -->
-<div class="row g-3 mb-4">
-  <div class="col-6 col-md-3">
-    <div class="card border-0 shadow-sm h-100 stat-card stat-blue">
-      <div class="card-body text-center py-4">
-        <i class="bi bi-people-fill fs-2 text-primary mb-2 d-block"></i>
-        <h2 class="fw-bold mb-0">{{ total_candidates }}</h2>
-        <small class="text-muted">Total Candidates</small>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="card border-0 shadow-sm h-100 stat-card stat-green">
-      <div class="card-body text-center py-4">
-        <i class="bi bi-search fs-2 text-success mb-2 d-block"></i>
-        <h2 class="fw-bold mb-0">{{ total_searches }}</h2>
-        <small class="text-muted">Total Searches</small>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="card border-0 shadow-sm h-100 stat-card stat-orange">
-      <div class="card-body text-center py-4">
-        <i class="bi bi-calendar-check fs-2 text-warning mb-2 d-block"></i>
-        <h2 class="fw-bold mb-0">{{ today_searches }}</h2>
-        <small class="text-muted">Today's Searches</small>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="card border-0 shadow-sm h-100 stat-card stat-purple">
-      <div class="card-body text-center py-4">
-        <i class="bi bi-stopwatch fs-2 text-info mb-2 d-block"></i>
-        <h2 class="fw-bold mb-0">{% if avg_processing_time %}{{ avg_processing_time }}s{% else %}—{% endif %}</h2>
-        <small class="text-muted">Avg Process Time</small>
-      </div>
-    </div>
-  </div>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div><h4 class="mb-1">Hello, {{ current_user.username }}</h4><p class="text-muted small mb-0">Overview of your reference database and recent activity.</p></div>
+  <div class="d-flex gap-2"><a href="/search/sketch/" class="btn btn-navy">Sketch search</a><a href="/search/live/" class="btn btn-outline-secondary">Live camera</a></div>
 </div>
 
 <div class="row g-3 mb-4">
-  <!-- System Workflow -->
-  <div class="col-lg-5">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-header bg-white border-0 pt-3 pb-0">
-        <h6 class="fw-bold mb-0"><i class="bi bi-diagram-3 me-2 text-accent"></i>System Workflow</h6>
-      </div>
-      <div class="card-body">
-        <div class="workflow-steps">
-          {% for step in "UPLOAD / CAPTURE,PREPROCESSING,FACE DETECTION,FEATURE EXTRACTION,SIMILARITY MATCHING,RANKED CANDIDATES"|split:"," %}
-          <div class="workflow-step d-flex align-items-center gap-3 mb-3">
-            <div class="step-num">{{ forloop.counter }}</div>
-            <div class="fw-semibold small">{{ step }}</div>
-            {% if not forloop.last %}<div class="step-arrow ms-auto"><i class="bi bi-chevron-down text-muted"></i></div>{% endif %}
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Quick Actions + Encoder Info -->
-  <div class="col-lg-7">
-    <div class="card border-0 shadow-sm mb-3">
-      <div class="card-header bg-white border-0 pt-3 pb-0">
-        <h6 class="fw-bold mb-0"><i class="bi bi-lightning-charge me-2 text-accent"></i>Quick Actions</h6>
-      </div>
-      <div class="card-body">
-        <div class="row g-2">
-          <div class="col-6"><a href="/search/sketch/" class="btn btn-navy w-100 py-3"><i class="bi bi-image d-block fs-4 mb-1"></i><small>Sketch Search</small></a></div>
-          <div class="col-6"><a href="/search/live/" class="btn btn-outline-primary w-100 py-3"><i class="bi bi-camera-video d-block fs-4 mb-1"></i><small>Live Camera</small></a></div>
-          <div class="col-6"><a href="/candidates/add/" class="btn btn-outline-success w-100 py-3"><i class="bi bi-person-plus d-block fs-4 mb-1"></i><small>Add Candidate</small></a></div>
-          <div class="col-6"><a href="/analytics/" class="btn btn-outline-secondary w-100 py-3"><i class="bi bi-bar-chart d-block fs-4 mb-1"></i><small>Analytics</small></a></div>
-        </div>
-      </div>
-    </div>
-    <div class="card border-0 shadow-sm">
-      <div class="card-body py-3">
-        <h6 class="fw-bold mb-2"><i class="bi bi-cpu me-2 text-accent"></i>Embedding Engine</h6>
-        <p class="small text-muted mb-1"><strong>Method:</strong> {{ encoder_info.method }}</p>
-        <p class="small text-muted mb-0"><strong>Dimension:</strong> {{ encoder_info.dim }} | <strong>Backend:</strong> {{ encoder_info.backend }}</p>
-      </div>
-    </div>
-  </div>
+  <div class="col-6 col-lg-3"><div class="card stat"><div class="num" data-count="{{ total_candidates }}">{{ total_candidates }}</div><div class="lbl">Reference candidates</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat"><div class="num" data-count="{{ total_searches }}">{{ total_searches }}</div><div class="lbl">Total searches</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat"><div class="num" data-count="{{ today_searches }}">{{ today_searches }}</div><div class="lbl">Today</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat">
+    {% if avg_processing_time %}<div class="num" data-count="{{ avg_processing_time }}" data-decimals="2" data-suffix="s">{{ avg_processing_time }}s</div>{% else %}<div class="num">—</div>{% endif %}
+    <div class="lbl">Avg processing time</div></div></div>
 </div>
 
 <div class="row g-3 mb-4">
-  <div class="col-md-6"><div class="card border-0 shadow-sm h-100"><div class="card-header bg-white fw-bold">Search Type Distribution</div><div class="card-body">
-    {% if type_dist %}{% for k,v in type_dist.items %}<div class="d-flex justify-content-between small border-bottom py-1"><span>{{ k }}</span><b>{{ v }}</b></div>{% endfor %}{% else %}<span class="text-muted small">Not enough data.</span>{% endif %}</div></div></div>
-  <div class="col-md-6"><div class="card border-0 shadow-sm h-100"><div class="card-header bg-white fw-bold">Top Candidate Matches (rank #1 count)</div><div class="card-body">
-    {% if top_matches %}{% for m in top_matches %}<div class="d-flex justify-content-between small border-bottom py-1"><span>{{ m.name }}</span><b>{{ m.count }}</b></div>{% endfor %}{% else %}<span class="text-muted small">Not enough data.</span>{% endif %}</div></div></div>
+  <div class="col-lg-7"><div class="card h-100"><div class="card-header">Workflow</div><div class="card-body">
+    <ol class="list-unstyled mb-0">
+      {% for step in "Upload / capture,Preprocessing,Face detection,Feature extraction,Similarity matching,Ranked candidates"|split:"," %}
+      <li class="d-flex align-items-center gap-3 py-2 {% if not forloop.last %}border-bottom{% endif %}" style="border-color:var(--line)!important">
+        <span class="text-muted small" style="width:1.4rem">0{{ forloop.counter }}</span><span class="small fw-medium">{{ step }}</span></li>
+      {% endfor %}
+    </ol></div></div></div>
+  <div class="col-lg-5"><div class="card h-100"><div class="card-header">Engine</div><div class="card-body small">
+    <div class="d-flex justify-content-between py-2 border-bottom" style="border-color:var(--line)!important"><span class="text-muted">Embedding</span><span>{{ encoder_info.method }}</span></div>
+    <div class="d-flex justify-content-between py-2 border-bottom" style="border-color:var(--line)!important"><span class="text-muted">Dimension</span><span>{{ encoder_info.dim }}</span></div>
+    <div class="d-flex justify-content-between py-2"><span class="text-muted">Face detector</span><span>{{ detector }}</span></div>
+    {% if encoder_info.is_fallback %}<div class="alert alert-info small mt-3 mb-0">Fallback features active. Run <code>python manage.py download_models</code>.</div>{% endif %}
+  </div></div></div>
 </div>
 
-<!-- Recent Searches -->
-<div class="card border-0 shadow-sm mb-4">
-  <div class="card-header bg-white border-bottom-0 pt-3 pb-0 d-flex justify-content-between">
-    <h6 class="fw-bold mb-0"><i class="bi bi-clock-history me-2 text-accent"></i>Recent Searches</h6>
-    <a href="/history/" class="btn btn-link btn-sm text-decoration-none p-0">View All</a>
-  </div>
-  <div class="card-body p-0">
-    {% if recent_searches %}
-    <div class="table-responsive">
-      <table class="table table-hover mb-0 align-middle">
-        <thead class="table-light">
-          <tr>
-            <th class="ps-3">Search ID</th>
-            <th>Type</th>
-            <th>Faces</th>
-            <th>Time</th>
-            <th>Date</th>
-            <th>Status</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for s in recent_searches %}
-          <tr>
-            <td class="ps-3"><code class="small">{{ s.search_id }}</code></td>
-            <td>
-              <span class="badge {% if s.search_type == 'WEBCAM' %}bg-info{% elif s.search_type == 'SKETCH' %}bg-warning text-dark{% else %}bg-primary{% endif %}">
-                {{ s.search_type }}
-              </span>
-            </td>
-            <td>{{ s.face_count|default:0 }}</td>
-            <td><small>{{ s.pt_display }}</small></td>
-            <td><small class="text-muted">{{ s.created_at|date:"M d, H:i" }}</small></td>
-            <td><span class="badge {% if s.status == 'completed' %}bg-success{% else %}bg-secondary{% endif %}">{{ s.status }}</span></td>
-            <td><a href="/history/{{ s.search_id }}/" class="btn btn-outline-primary btn-sm">View</a></td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <div class="text-center py-5 text-muted">
-      <i class="bi bi-search fs-2 d-block mb-2"></i>
-      No searches yet. <a href="/search/sketch/">Start your first search</a>.
-    </div>
-    {% endif %}
-  </div>
+<div class="row g-3 mb-4">
+  <div class="col-md-6"><div class="card h-100"><div class="card-header">Search types</div><div class="card-body small">
+    {% if type_dist %}{% for k,v in type_dist.items %}<div class="d-flex justify-content-between py-1"><span>{{ k }}</span><b>{{ v }}</b></div>{% endfor %}{% else %}<span class="text-muted">Not enough data.</span>{% endif %}</div></div></div>
+  <div class="col-md-6"><div class="card h-100"><div class="card-header">Most frequent rank #1</div><div class="card-body small">
+    {% if top_matches %}{% for m in top_matches %}<div class="d-flex justify-content-between py-1"><span>{{ m.name }}</span><b>{{ m.count }}</b></div>{% endfor %}{% else %}<span class="text-muted">Not enough data.</span>{% endif %}</div></div></div>
 </div>
 
-<!-- Academic Disclaimer -->
-<div class="alert alert-warning border-warning">
-  <h6 class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>Academic Disclaimer</h6>
-  <p class="mb-0 small">This system is an academic/research demonstration for facial similarity ranking. Similarity scores do not constitute identity verification, criminal identification, or legal evidence. All candidates are reference persons only. Results are for research and educational purposes exclusively.</p>
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between"><span>Recent searches</span><a href="/history/" class="small">View all</a></div>
+  {% if recent_searches %}
+  <div class="table-responsive"><table class="table table-hover mb-0 align-middle">
+    <thead><tr><th>ID</th><th>Type</th><th>Faces</th><th>Time</th><th>Date</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for s in recent_searches %}<tr>
+      <td><code>{{ s.search_id }}</code></td><td><span class="badge bg-primary">{{ s.search_type }}</span></td><td>{{ s.face_count|default:0 }}</td>
+      <td>{{ s.pt_display }}</td><td class="text-muted">{{ s.created_at|date:"M d, H:i" }}</td>
+      <td><span class="badge {% if s.status == 'completed' %}bg-success{% else %}bg-secondary{% endif %}">{{ s.status }}</span></td>
+      <td class="text-end"><a href="/history/{{ s.search_id }}/">Open</a></td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<div class="card-body text-center text-muted py-5 small">No searches yet. <a href="/search/sketch/">Run your first one</a>.</div>{% endif %}
 </div>
+{% include 'partials/disclaimer.html' %}
 {% endblock %}
 {% block extra_js %}{% load static %}<script src="{% static 'js/dashboard.js' %}"></script>{% endblock %}

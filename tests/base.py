@@ -11,6 +11,8 @@ class MongoTestCase(TestCase):
     databases = set()
 
     def setUp(self):
+        from search.search_service import invalidate_cache
+        invalidate_cache()
         self.db = mongomock.MongoClient()['crimesketch_test']
         patches = [
             mock.patch('core.database.get_db', lambda: self.db),

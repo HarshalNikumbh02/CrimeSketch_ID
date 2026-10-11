@@ -8,6 +8,7 @@ Detection backends (chosen automatically):
     cascade's level weights (real, but on a different scale than YuNet).
 """
 import logging
+import os
 from pathlib import Path
 
 import cv2
@@ -59,8 +60,19 @@ def _get_yunet(width, height):
         return None
 
 
+def _preferred():
+    return os.environ.get('FACE_DETECTOR', 'auto').strip().lower()
+
+
 def detector_name():
-    return 'YuNet' if (YUNET_PATH.exists() and hasattr(cv2, 'FaceDetectorYN_create')) else 'Haar cascade'
+    """Name of the detector detect_faces_detailed() will use right now."""
+    from core.preprocessing import yolo_detector
+    pref = _preferred()
+    if pref in ('auto', 'yolo') and yolo_detector.is_available():
+        return 'YOLOv8-face'
+    if pref != 'haar' and YUNET_PATH.exists() and hasattr(cv2, 'FaceDetectorYN_create'):
+        return 'YuNet'
+    return 'Haar cascade'
 
 
 def load_image(source):
@@ -94,7 +106,18 @@ def detect_faces_detailed(img):
     """
     h, w = img.shape[:2]
     out = []
-    yunet = _get_yunet(w, h)
+    pref = _preferred()
+
+    from core.preprocessing import yolo_detector
+    if pref in ('auto', 'yolo') and yolo_detector.is_available():
+        try:
+            out = yolo_detector.detect(img)
+            out.sort(key=lambda f: f['bbox'][2] * f['bbox'][3], reverse=True)
+            return out
+        except Exception:
+            out = []  # logged in yolo_detector; continue with YuNet/Haar
+
+    yunet = _get_yunet(w, h) if pref != 'haar' else None
     if yunet is not None:
         _, dets = yunet.detect(img)
         if dets is not None:
@@ -194,7 +217,7 @@ def preprocess_image_for_search(source, max_faces=10):
         return {'success': False, 'faces': [], 'original': img, 'error': 'Face detection failed unexpectedly.'}
 
     if not detections:
-        return {'success': False, 'faces': [], 'original': img,
+        return {'success': False, 'faces': [], 'original': img, 'no_face': True,
                 'error': 'No face detected. Please upload a clearer facial image.'}
 
     total = len(detections)

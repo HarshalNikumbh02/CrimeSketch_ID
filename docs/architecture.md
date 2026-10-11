@@ -1,5 +1,6 @@
 # Architecture
 Django apps: `accounts` (Mongo auth, profile, settings, help, about), `dashboard`, `candidates`, `search` (service + UI + API), `history`, `analytics`, `evaluation`. Package `core`: `database.py` (PyMongo), `preprocessing/`, `embeddings/`, `matching/`, `utils/`, management command `download_models`.
+* Live camera: browser → `POST /api/webcam/stream/` (≤640 px JPEG, one request in flight) → `analyze_live_frame` → detector (YOLO/YuNet/Haar) → optional embedding + ranking against a 5 s in-memory cache of stored embeddings. DNN calls are guarded by locks (dev server is threaded).
 * Models are loaded once per process (module-level singletons).
 * Candidate embeddings are computed on add/edit/regenerate only; searches compare against stored vectors (vectorised NumPy).
 * Embeddings carry an `embedding_model` tag; mismatching models are never compared.

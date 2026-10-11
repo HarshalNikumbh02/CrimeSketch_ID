@@ -4,6 +4,7 @@ Orchestrates the full face similarity search pipeline.
 """
 import time
 import logging
+import threading
 import cv2
 import numpy as np
 from django.conf import settings
@@ -77,6 +78,7 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
     if not prep_result['success']:
         return {
             'success': False,
+            'no_face': prep_result.get('no_face', False),
             'error': prep_result.get('error', 'Face detection failed.'),
             'faces': [],
             'search_id': None,
@@ -206,3 +208,97 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
         'metric': metric,
         'candidates_searched': len(candidates),
     }
+
+
+# ───────────────────────── Live (continuous) analysis ─────────────────────────
+CACHE_TTL = 5.0            # seconds; keeps per-frame Mongo reads off the hot path
+PERSIST_INTERVAL = 5.0     # at most one history record per user every 5 s while "save" is on
+LIVE_TOP_K = 3
+
+_cache = {}
+_cache_lock = threading.Lock()
+_last_persist = {}
+
+
+def _cached(key, fn):
+    now = time.time()
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit and now - hit[0] < CACHE_TTL:
+            return hit[1]
+    value = fn()
+    with _cache_lock:
+        _cache[key] = (now, value)
+    return value
+
+
+def invalidate_cache():
+    """Call after candidates or settings change."""
+    with _cache_lock:
+        _cache.clear()
+
+
+def _live_payload(faces, img, started, matched, searched, persisted=False, search_id=None, truncated=False):
+    h, w = img.shape[:2]
+    detector = next((f.get('detector') for f in faces if f.get('detector')), None)
+    return {
+        'success': True, 'faces': faces, 'width': int(w), 'height': int(h),
+        'detector': detector, 'latency_ms': int((time.time() - started) * 1000),
+        'matched': bool(matched), 'candidates_searched': int(searched),
+        'persisted': persisted, 'search_id': search_id, 'truncated': bool(truncated),
+    }
+
+
+def analyze_live_frame(img, user=None, match=True, persist=False):
+    """
+    Analyse one frame of a continuous camera stream.
+
+    match=False  -> detection only (boxes + confidence).
+    match=True   -> also embed each face and rank against stored references (top 3).
+    persist=True -> at most once per PERSIST_INTERVAL per user, run the full pipeline and
+                    store history/faces/results in MongoDB. Nothing is stored otherwise.
+    """
+    started = time.time()
+
+    if persist:
+        who = user.get('username') if user else 'anonymous'
+        with _cache_lock:
+            due = time.time() - _last_persist.get(who, 0) >= PERSIST_INTERVAL
+            if due:
+                _last_persist[who] = time.time()
+        if due:
+            res = run_search(img, 'WEBCAM', user, 'live_stream.jpg')
+            if res['success']:
+                return _live_payload(
+                    [dict(f, detector=f.get('detector')) for f in res['faces']], img, started, True,
+                    res.get('candidates_searched', 0), persisted=True, search_id=res['search_id'],
+                    truncated=res.get('truncated', False))
+            if res.get('no_face'):
+                return _live_payload([], img, started, match, 0)
+            if 'No candidates' not in (res.get('error') or ''):
+                return {'success': False, 'error': res.get('error', 'Analysis failed.')}
+            # empty reference DB: continue with detection-only below
+
+    app = _cached('settings', get_active_settings)
+    prep = preprocess_image_for_search(img, max_faces=app['max_webcam_faces'])
+    if not prep['success']:
+        if prep.get('no_face'):
+            return _live_payload([], img, started, match, 0)
+        return {'success': False, 'error': prep.get('error', 'Face detection failed.')}
+
+    candidates = _cached('candidates', get_all_candidate_embeddings) if match else []
+    faces_out = []
+    try:
+        for f in prep['faces']:
+            entry = {'bbox': [int(v) for v in f['bbox']], 'confidence': f.get('confidence'),
+                     'detector': f.get('detector'), 'ranked_candidates': []}
+            if candidates:
+                emb, used_model = extract_embedding_with_model(f['face_bgr'])
+                entry['ranked_candidates'] = rank_candidates(
+                    emb, candidates, metric=app['similarity_metric'], top_k=LIVE_TOP_K, model_name=used_model)
+            faces_out.append(entry)
+    except EmbeddingModelUnavailable as exc:
+        return {'success': False, 'error': str(exc)}
+
+    return _live_payload(faces_out, prep['original'], started, match and bool(candidates), len(candidates),
+                         truncated=prep.get('truncated', False))

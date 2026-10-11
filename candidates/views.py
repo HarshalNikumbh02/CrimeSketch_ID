@@ -17,6 +17,8 @@ from core.preprocessing.image_preprocessor import preprocess_image_for_search
 from core.embeddings.face_encoder import extract_embedding_with_model, EmbeddingModelUnavailable
 from core.matching.similarity_engine import embedding_to_list
 
+from search.search_service import invalidate_cache
+
 logger = logging.getLogger(__name__)
 
 
@@ -133,6 +135,7 @@ def candidate_add(request):
             'updated_at': get_timestamp(),
         }
         col.insert_one(candidate)
+        invalidate_cache()
         messages.success(request, f'Candidate "{name}" added successfully with facial embedding extracted.')
         return redirect('candidate_list')
 
@@ -200,6 +203,7 @@ def candidate_edit(request, candidate_id):
             update['embedding_model'] = emb_model
 
         col.update_one({'candidate_id': candidate_id}, {'$set': update})
+        invalidate_cache()
         messages.success(request, f'Candidate updated successfully.')
         return redirect('candidate_detail', candidate_id=candidate_id)
 
@@ -211,6 +215,7 @@ def candidate_delete(request, candidate_id):
     if request.method == 'POST':
         col = get_collection('candidates')
         result = col.delete_one({'candidate_id': candidate_id})
+        invalidate_cache()
         if result.deleted_count:
             messages.success(request, 'Candidate deleted.')
         else:
@@ -269,5 +274,6 @@ def regenerate_embedding(request, candidate_id):
             'updated_at': get_timestamp(),
         }}
     )
+    invalidate_cache()
     messages.success(request, 'Embedding regenerated successfully.')
     return redirect('candidate_detail', candidate_id=candidate_id)

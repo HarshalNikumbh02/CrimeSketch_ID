@@ -181,6 +181,35 @@ def api_analyze_webcam(request):
 
 
 @login_required
+def api_stream_frame(request):
+    """
+    POST /api/webcam/stream/  (multipart: frame=<jpeg blob>, match=0|1, persist=0|1)
+    Continuous live analysis: returns face boxes (+ top-3 candidates) for one video frame.
+    Nothing is stored unless persist=1, and then at most once every few seconds.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'error': 'POST required'}, status=405)
+    frame = request.FILES.get('frame')
+    if not frame:
+        return JsonResponse({'success': False, 'error': 'No frame received.'})
+    if frame.size > 2 * 1024 * 1024:
+        return JsonResponse({'success': False, 'error': 'Frame too large.'})
+    img = cv2.imdecode(np.frombuffer(frame.read(), np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        return JsonResponse({'success': False, 'error': 'Could not decode frame.'})
+    try:
+        from search.search_service import analyze_live_frame
+        result = analyze_live_frame(
+            img, request.mongo_user,
+            match=request.POST.get('match', '1') == '1',
+            persist=request.POST.get('persist', '0') == '1')
+    except Exception:
+        logger.error('Live analysis failed', exc_info=True)
+        return JsonResponse({'success': False, 'error': 'Live analysis failed. Check that MongoDB is running.'})
+    return JsonResponse(result)
+
+
+@login_required
 def api_candidates(request):
     """GET /api/candidates/ - candidate list (no embeddings)."""
     from core.database import get_collection
