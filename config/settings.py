@@ -13,7 +13,34 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-change-this-key-in-production')
 DEBUG = os.environ.get('DEBUG', 'True') == 'True'
-ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
+
+
+def _lan_ips():
+    """This machine's own non-loopback IPv4 addresses (so phones on the same Wi-Fi can connect in dev)."""
+    import socket
+    ips = set()
+    try:
+        ips.update(socket.gethostbyname_ex(socket.gethostname())[2])
+    except OSError:
+        pass
+    try:  # primary outbound interface; a UDP connect() sends no packets
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.connect(('10.255.255.255', 1))
+        ips.add(probe.getsockname()[0])
+        probe.close()
+    except OSError:
+        pass
+    return sorted(ip for ip in ips if not ip.startswith('127.'))
+
+
+# Development convenience: when DEBUG is on, also accept this machine's LAN addresses and hostname.
+# Disable with AUTO_ALLOW_LAN=False. Never applies when DEBUG=False (production).
+if DEBUG and os.environ.get('AUTO_ALLOW_LAN', 'True') == 'True':
+    import socket as _socket
+    for _h in _lan_ips() + [_socket.gethostname()]:
+        if _h and _h not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(_h)
 
 INSTALLED_APPS = [
     'django.contrib.staticfiles',

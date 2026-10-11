@@ -72,6 +72,7 @@ python manage.py test tests
 Tests use an in-memory MongoDB (mongomock) so they run without a server. See `docs/testing.md` for what is and is not covered.
 
 ## 8. Troubleshooting
+* *DisallowedHost (opening from a phone/another device)* → run `python manage.py runserver 0.0.0.0:8000` and open `http://<laptop-ip>:8000`. With `DEBUG=True` your LAN IPs are allowed automatically; otherwise add the IP to `ALLOWED_HOSTS` in `.env` and **restart** the server (it does not reload on `.env` changes). Phone cameras need HTTPS.
 * *Unable to connect to MongoDB* → start `mongod` / check `MONGODB_URI` / Atlas IP allow-list.
 * *No face detected* → use a clearer, frontal, well-lit image; install the YuNet model for better detection.
 * *Scores look poor / banner says HOG fallback* → run `download_models`, then regenerate embeddings.

@@ -177,3 +177,24 @@ class FaviconTests(MongoTestCase):
             self.assertGreater((base / name).stat().st_size, 100, name)
         self.assertEqual((base / 'favicon.ico').read_bytes()[:4], b'\x00\x00\x01\x00')
         self.assertIsNotNone(cv2.imread(str(base / 'favicon-32.png')))
+
+
+class LanAccessTests(MongoTestCase):
+    def test_lan_ips_helper_returns_plain_ipv4_strings(self):
+        import config.settings as cs
+        ips = cs._lan_ips()
+        self.assertTrue(all(isinstance(i, str) and not i.startswith('127.') for i in ips))
+
+    def test_debug_allows_detected_lan_ips(self):
+        import config.settings as cs
+        if cs.DEBUG:
+            for ip in cs._lan_ips():
+                self.assertIn(ip, cs.ALLOWED_HOSTS)
+
+    def test_production_does_not_auto_allow(self):
+        import subprocess, sys, os
+        env = dict(os.environ, DEBUG='False', ALLOWED_HOSTS='example.com', SECRET_KEY='x')
+        code = "import config.settings as c; print(c.ALLOWED_HOSTS)"
+        out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, env=env,
+                             cwd=str(__import__('django').conf.settings.BASE_DIR)).stdout.strip()
+        self.assertEqual(out, "['example.com']")
