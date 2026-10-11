@@ -157,3 +157,23 @@ class YoloTests(MongoTestCase):
         with mock.patch.dict(os.environ, {'FACE_DETECTOR': 'haar'}), \
              mock.patch.object(yolo_detector, 'is_available', return_value=True):
             self.assertEqual(prep.detector_name(), 'Haar cascade')
+
+
+class FaviconTests(MongoTestCase):
+    def test_root_favicon_redirects_to_static(self):
+        r = self.client.get('/favicon.ico')
+        self.assertEqual(r.status_code, 301)
+        self.assertIn('images/favicon.ico', r['Location'])
+
+    def test_pages_link_the_favicon(self):
+        for url in ['/', '/login/']:
+            self.assertContains(self.client.get(url), 'images/favicon.svg')
+        self.assertContains(self.login('op_t').get('/dashboard/'), 'images/favicon.svg')
+
+    def test_icon_files_exist_and_are_valid(self):
+        from django.conf import settings
+        base = settings.BASE_DIR / 'static' / 'images'
+        for name in ['favicon.svg', 'favicon.ico', 'favicon-32.png', 'apple-touch-icon.png']:
+            self.assertGreater((base / name).stat().st_size, 100, name)
+        self.assertEqual((base / 'favicon.ico').read_bytes()[:4], b'\x00\x00\x01\x00')
+        self.assertIsNotNone(cv2.imread(str(base / 'favicon-32.png')))

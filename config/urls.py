@@ -2,10 +2,13 @@
 CrimeSketch-ID URL Configuration
 """
 from django.urls import path, include
+from django.views.generic import RedirectView
+from django.templatetags.static import static as static_url
 from django.conf import settings
 from django.conf.urls.static import static
 
 urlpatterns = [
+    path('favicon.ico', RedirectView.as_view(url=static_url('images/favicon.ico'), permanent=True)),
     path('', include('dashboard.urls')),
     path('', include('accounts.urls')),
     path('candidates/', include('candidates.urls')),
