@@ -1,0 +1,219 @@
+"""
+CrimeSketch-ID - Search Views
+Sketch/image search and live webcam search.
+"""
+import base64
+import json
+import logging
+import numpy as np
+import cv2
+from django.shortcuts import render, redirect
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+from accounts.decorators import login_required
+from core.utils.helpers import validate_image_file, save_uploaded_image
+from search.search_service import run_search
+
+logger = logging.getLogger(__name__)
+
+
+@login_required
+def sketch_search_view(request):
+    """GET: show sketch upload form. POST: run analysis."""
+    if request.method == 'POST':
+        image_file = request.FILES.get('sketch_image')
+        search_type = request.POST.get('search_type', 'IMAGE')
+
+        if not image_file:
+            from django.contrib import messages
+            messages.error(request, 'Please select an image to upload.')
+            return render(request, 'search/sketch.html')
+
+        valid, err = validate_image_file(image_file)
+        if not valid:
+            from django.contrib import messages
+            messages.error(request, err)
+            return render(request, 'search/sketch.html')
+
+        original_filename = image_file.name
+        img_data = image_file.read()
+
+        result = run_search(
+            image_source=img_data,
+            search_type=search_type,
+            user=request.mongo_user,
+            original_filename=original_filename,
+        )
+
+        # Save the uploaded image for display
+        from io import BytesIO
+        from django.core.files.uploadedfile import InMemoryUploadedFile
+        img_rel_path = None
+        try:
+            from django.conf import settings
+            import os, uuid
+            fname = f"{uuid.uuid4().hex}.jpg"
+            rel = f"searches/{fname}"
+            abs_p = os.path.join(settings.MEDIA_ROOT, rel)
+            os.makedirs(os.path.dirname(abs_p), exist_ok=True)
+            with open(abs_p, 'wb') as f:
+                f.write(img_data)
+            img_rel_path = rel
+        except Exception:
+            pass
+
+        return render(request, 'search/results.html', {
+            'result': result,
+            'search_type': search_type,
+            'uploaded_image': img_rel_path,
+        })
+
+    return render(request, 'search/sketch.html')
+
+
+@login_required
+def webcam_view(request):
+    """Live webcam search page."""
+    return render(request, 'search/webcam.html')
+
+
+@login_required
+def api_analyze_sketch(request):
+    """AJAX endpoint: analyze uploaded sketch/image."""
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'error': 'POST required'}, status=405)
+
+    image_file = request.FILES.get('image')
+    search_type = request.POST.get('search_type', 'IMAGE')
+
+    if not image_file:
+        return JsonResponse({'success': False, 'error': 'No image provided.'})
+
+    valid, err = validate_image_file(image_file)
+    if not valid:
+        return JsonResponse({'success': False, 'error': err})
+
+    img_data = image_file.read()
+    result = run_search(
+        image_source=img_data,
+        search_type=search_type,
+        user=request.mongo_user,
+        original_filename=image_file.name,
+    )
+
+    if not result['success']:
+        return JsonResponse({'success': False, 'error': result.get('error', 'Analysis failed.')})
+
+    return JsonResponse({
+        'success': True,
+        'search_id': result['search_id'],
+        'processing_time': result['processing_time'],
+        'total_faces': len(result['faces']),
+        'results': result['faces'],
+        'truncated': result.get('truncated', False),
+        'max_faces': result.get('max_faces'),
+        'redirect_url': f"/history/{result['search_id']}/",
+    })
+
+
+@login_required
+def api_analyze_webcam(request):
+    """AJAX endpoint: analyze captured webcam frame."""
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'error': 'POST required'}, status=405)
+
+    try:
+        data = json.loads(request.body)
+        frame_b64 = data.get('frame_data', '')
+        if not frame_b64:
+            return JsonResponse({'success': False, 'error': 'No frame data provided.'})
+
+        # Decode base64 frame
+        if ',' in frame_b64:
+            frame_b64 = frame_b64.split(',')[1]
+
+        frame_bytes = base64.b64decode(frame_b64)
+        arr = np.frombuffer(frame_bytes, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+
+        if img is None:
+            return JsonResponse({'success': False, 'error': 'Could not decode webcam frame.'})
+
+        result = run_search(
+            image_source=img,
+            search_type='WEBCAM',
+            user=request.mongo_user,
+            original_filename='webcam_frame.jpg',
+        )
+
+        if not result['success']:
+            return JsonResponse({'success': False, 'error': result.get('error', 'Analysis failed.')})
+
+        # Build annotated frame with bounding boxes
+        annotated_b64 = None
+        try:
+            from core.utils.helpers import draw_face_boxes, image_to_base64
+            bboxes = [f['bbox'] for f in result['faces'] if f.get('bbox')]
+            if bboxes:
+                annotated = draw_face_boxes(img, bboxes)
+                annotated_b64 = image_to_base64(annotated)
+        except Exception as e:
+            logger.warning(f"Annotation failed (non-critical): {e}")
+
+        return JsonResponse({
+            'success': True,
+            'search_id': result['search_id'],
+            'processing_time': result['processing_time'],
+            'total_faces': len(result['faces']),
+            'results': result['faces'],
+            'annotated_frame': annotated_b64,
+            'truncated': result.get('truncated', False),
+            'max_faces': result.get('max_faces'),
+            'candidates_searched': result.get('candidates_searched', 0),
+        })
+
+    except json.JSONDecodeError:
+        return JsonResponse({'success': False, 'error': 'Invalid JSON payload.'})
+    except Exception as e:
+        logger.error(f"Webcam analysis error: {e}", exc_info=True)
+        return JsonResponse({'success': False, 'error': 'An unexpected server error occurred.'})
+
+
+@login_required
+def api_candidates(request):
+    """GET /api/candidates/ - candidate list (no embeddings)."""
+    from core.database import get_collection
+    docs = get_collection('candidates').find({}, {'embedding': 0})
+    data = []
+    for d in docs:
+        d['_id'] = str(d['_id'])
+        d['created_at'] = d['created_at'].isoformat() if d.get('created_at') else None
+        d['updated_at'] = d['updated_at'].isoformat() if d.get('updated_at') else None
+        data.append(d)
+    return JsonResponse({'success': True, 'candidates': data})
+
+
+@login_required
+def api_search_detail(request, search_id):
+    """GET /api/search/<id>/ - one search with faces and ranked results."""
+    from core.database import get_collection
+    search = get_collection('search_history').find_one({'search_id': search_id})
+    if not search:
+        return JsonResponse({'success': False, 'error': 'Search not found.'}, status=404)
+    if request.mongo_user.get('role') != 'admin' and search.get('user') != request.mongo_user.get('username'):
+        return JsonResponse({'success': False, 'error': 'Access denied.'}, status=403)
+    search['_id'] = str(search['_id'])
+    search['created_at'] = search['created_at'].isoformat() if search.get('created_at') else None
+    faces = []
+    for f in get_collection('detected_faces').find({'search_id': search_id}, {'embedding': 0}).sort('face_index', 1):
+        f['_id'] = str(f['_id'])
+        f['created_at'] = f['created_at'].isoformat() if f.get('created_at') else None
+        res = []
+        for r in get_collection('search_results').find({'detected_face_id': f.get('face_doc_id')}).sort('rank', 1):
+            r['_id'] = str(r['_id'])
+            r['created_at'] = r['created_at'].isoformat() if r.get('created_at') else None
+            res.append(r)
+        f['results'] = res
+        faces.append(f)
+    return JsonResponse({'success': True, 'search': search, 'faces': faces})

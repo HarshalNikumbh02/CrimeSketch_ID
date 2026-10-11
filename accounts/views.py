@@ -1,0 +1,136 @@
+"""
+CrimeSketch-ID - Account Views
+Login, logout, profile, settings.
+"""
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from accounts.mongo_auth import authenticate, get_user_by_id, hash_password
+from accounts.decorators import login_required
+from core.database import get_collection, ping_database
+from core.utils.helpers import get_timestamp
+from django.conf import settings
+
+
+def login_view(request):
+    if request.mongo_user:
+        return redirect('/dashboard/')
+
+    if request.method == 'POST':
+        username = request.POST.get('username', '').strip()
+        password = request.POST.get('password', '')
+
+        if not username or not password:
+            messages.error(request, 'Please provide both username and password.')
+            return render(request, 'accounts/login.html')
+
+        if not ping_database():
+            messages.error(request, 'Unable to connect to MongoDB. Please verify the database is running.')
+            return render(request, 'accounts/login.html')
+
+        user = authenticate(username, password)
+        if user:
+            request.session['user_id'] = user['user_id']
+            request.session.modified = True
+            messages.success(request, f'Welcome back, {user["username"]}!')
+            return redirect('/dashboard/')
+        else:
+            messages.error(request, 'Invalid username or password.')
+
+    return render(request, 'accounts/login.html')
+
+
+def logout_view(request):
+    request.session.flush()
+    messages.info(request, 'You have been logged out.')
+    return redirect('/login/')
+
+
+@login_required
+def profile_view(request):
+    user = request.mongo_user
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        if action == 'change_password':
+            current = request.POST.get('current_password', '')
+            new_pw = request.POST.get('new_password', '')
+            confirm = request.POST.get('confirm_password', '')
+
+            from accounts.mongo_auth import verify_password
+            if not verify_password(current, user.get('password_hash', '')):
+                messages.error(request, 'Current password is incorrect.')
+            elif len(new_pw) < 8:
+                messages.error(request, 'New password must be at least 8 characters.')
+            elif new_pw != confirm:
+                messages.error(request, 'New passwords do not match.')
+            else:
+                get_collection('users').update_one(
+                    {'user_id': user['user_id']},
+                    {'$set': {'password_hash': hash_password(new_pw), 'updated_at': get_timestamp()}}
+                )
+                messages.success(request, 'Password changed successfully.')
+
+        elif action == 'update_email':
+            email = request.POST.get('email', '').strip()
+            get_collection('users').update_one(
+                {'user_id': user['user_id']},
+                {'$set': {'email': email, 'updated_at': get_timestamp()}}
+            )
+            messages.success(request, 'Email updated.')
+
+    user = get_user_by_id(user['user_id'])
+    return render(request, 'accounts/profile.html', {'user_profile': user})
+
+
+@login_required
+def settings_view(request):
+    settings_col = get_collection('system_settings')
+    sys_settings = settings_col.find_one({'key': 'main'}) or {}
+
+    if request.method == 'POST':
+        if request.mongo_user.get('role') != 'admin':
+            messages.error(request, 'Only admins can change system settings.')
+        else:
+            try:
+                top_k = int(request.POST.get('top_k', 5))
+                max_faces = int(request.POST.get('max_webcam_faces', 10))
+            except ValueError:
+                messages.error(request, 'Top K and Maximum Webcam Faces must be numbers.')
+                return redirect('/settings/')
+            top_k = top_k if top_k in (5, 10, 50) else 5
+            max_faces = max(1, min(10, max_faces))
+            metric = request.POST.get('similarity_metric', 'cosine')
+            if metric not in ('cosine', 'euclidean'):
+                metric = 'cosine'
+            system_name = request.POST.get('system_name', 'CrimeSketch-ID').strip()[:60] or 'CrimeSketch-ID'
+
+            settings_col.update_one(
+                {'key': 'main'},
+                {'$set': {
+                    'key': 'main',
+                    'top_k': top_k,
+                    'max_webcam_faces': max_faces,
+                    'similarity_metric': metric,
+                    'system_name': system_name,
+                    'updated_at': get_timestamp(),
+                }},
+                upsert=True
+            )
+            messages.success(request, 'Settings saved.')
+
+    sys_settings = settings_col.find_one({'key': 'main'}) or {}
+    context = {
+        'top_k': sys_settings.get('top_k', settings.TOP_K_RESULTS),
+        'max_webcam_faces': sys_settings.get('max_webcam_faces', settings.MAX_WEBCAM_FACES),
+        'similarity_metric': sys_settings.get('similarity_metric', settings.SIMILARITY_METRIC),
+        'system_name': sys_settings.get('system_name', 'CrimeSketch-ID'),
+    }
+    return render(request, 'accounts/settings.html', context)
+
+
+def help_view(request):
+    return render(request, 'accounts/help.html')
+
+
+def about_view(request):
+    return render(request, 'accounts/about.html')

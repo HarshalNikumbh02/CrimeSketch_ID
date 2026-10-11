@@ -1,0 +1,79 @@
+# CrimeSketch-ID
+**AI-Powered Facial Sketch and Live Face Similarity Matching System** — an academic Django + MongoDB project.
+
+> This system is an academic/research demonstration for facial similarity ranking. Similarity scores do not constitute identity verification, criminal identification, or legal evidence.
+
+## 1. Overview & Features
+Upload a sketch/photo or capture a webcam frame (up to 10 faces); each face is preprocessed, embedded and ranked against reference embeddings stored in MongoDB. Includes login with roles (ADMIN/OPERATOR), candidate management, search history, analytics from real data, an evaluation module that only reports measured results, settings, help and about pages.
+
+## 2. Architecture
+`Upload/Capture → Preprocessing (OpenCV) → Face detection → Alignment/crop → Embedding → Cosine/Euclidean matching → Ranked candidates → MongoDB history`
+See `docs/architecture.md` and `docs/diagrams/`.
+
+## 3. Technology stack
+Django 4.2 · Bootstrap 5 · MongoDB (PyMongo only; **no SQL database**) · OpenCV · NumPy · Chart.js (CDN). gunicorn + WhiteNoise for deployment.
+Auth/sessions: users live in MongoDB (PBKDF2-SHA256, 310k iterations, per-user salt); sessions are file-based, so no relational DB is needed.
+
+## 4. Embedding model — IMPORTANT
+| Backend | When used | Notes |
+|---|---|---|
+| **SFace** (pretrained CNN, OpenCV DNN/ONNX, 128-d) + **YuNet** detector | `models/*.onnx` present | Real face-recognition model. Runs on a normal CPU laptop; no PyTorch needed. |
+| **HOG fallback** | model files missing | Real, deterministic image descriptor but *not* a face-recognition model — much weaker. The UI shows a notice when it is active. |
+
+Run `python manage.py download_models` once (needs internet) to fetch SFace + YuNet from the OpenCV Zoo. Every embedding is stored with an `embedding_model` tag and embeddings from different models are never compared; **after downloading the models, re-generate candidate embeddings** (candidate detail page → *Regenerate Embedding*) or re-add candidates.
+PyTorch is not used: OpenCV's DNN runs the pretrained model and keeps installation light. No embedding or score is ever random or hard-coded.
+
+## 5. Setup
+```bash
+python -m venv venv
+venv\Scripts\activate          # Windows   (Linux/macOS: source venv/bin/activate)
+pip install -r requirements.txt
+copy .env.example .env         # cp on Linux/macOS; then set SECRET_KEY
+python manage.py download_models
+```
+### MongoDB
+* **Local:** install MongoDB Community Server (https://www.mongodb.com/try/download/community), start the service (`mongod`), keep `MONGODB_URI=mongodb://localhost:27017/`.
+* **Atlas:** create a free cluster, add a database user, allow your IP, copy the connection string into `MONGODB_URI` (e.g. `mongodb+srv://user:pass@cluster.mongodb.net/`), keep `MONGODB_NAME=crimesketch_id`.
+
+### Environment variables (`.env`)
+`SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `MONGODB_URI`, `MONGODB_NAME` (+ optional `TOP_K_RESULTS`, `MAX_WEBCAM_FACES`, `SIMILARITY_METRIC`, `CSRF_TRUSTED_ORIGINS`). Never commit `.env`.
+
+### Run
+```bash
+python manage.py create_admin --username admin      # prompts for a password (min 8 chars)
+python manage.py runserver
+```
+Open http://127.0.0.1:8000/ . Webcam access works on `localhost` or HTTPS only.
+
+## 6. Usage
+1. **Candidates → Add:** upload a consented/licensed reference image with a clear face; the embedding is extracted and stored. Optionally put images in `demo_images/` and run `python manage.py seed_demo_data` (creates "Demo Person NN"; nothing is fabricated).
+2. **Sketch Search:** upload JPG/PNG/WEBP (≤10 MB) → ranked candidates.
+3. **Live Camera:** Start → Capture Frame → Analyze Frame; each detected face (max 10) gets its own ranking.
+4. **History / Analytics / Settings / Evaluation** from the navbar. Operators see only their own history.
+5. **Evaluation (admin):** create `eval_dataset/<candidate_id>/<query images>` then *Run Evaluation*. Without it the page says "No evaluation dataset configured."
+
+## 7. Testing
+```bash
+pip install -r requirements-dev.txt
+python manage.py check
+python manage.py test tests
+```
+Tests use an in-memory MongoDB (mongomock) so they run without a server. See `docs/testing.md` for what is and is not covered.
+
+## 8. Troubleshooting
+* *Unable to connect to MongoDB* → start `mongod` / check `MONGODB_URI` / Atlas IP allow-list.
+* *No face detected* → use a clearer, frontal, well-lit image; install the YuNet model for better detection.
+* *Scores look poor / banner says HOG fallback* → run `download_models`, then regenerate embeddings.
+* *Camera blocked* → allow the permission in the browser; use `localhost` or HTTPS.
+
+## 9. Limitations
+General face models are trained on photographs; sketch-to-photo accuracy is not guaranteed and is unmeasured until you run an evaluation. Linear search in Python is fine for thousands of references, not millions. Single-frame webcam analysis, not continuous tracking. No liveness detection.
+
+## 10. Future scope (not implemented)
+GAN-based sketch-to-photo transformation · larger secure datasets · sketch/photo domain adaptation · better feature extraction · improved UI · faster (ANN) similarity search.
+
+## 11. Deployment
+`Procfile` runs gunicorn. Set `DEBUG=False`, a strong `SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, an Atlas `MONGODB_URI`, run `python manage.py collectstatic`. Static files are served by WhiteNoise. **Uploaded media on most PaaS disks is ephemeral** — use a persistent volume or object storage. Free tiers may not have the RAM/CPU for OpenCV; verify before relying on one.
+
+## 12. Academic disclaimer
+Use only synthetic, consented or appropriately licensed images. Never use real criminal databases. Results are candidate rankings, not identification or evidence.

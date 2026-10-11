@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Add Candidate — CrimeSketch-ID{% endblock %}
+{% block content %}
+<h4 class="fw-bold mb-3"><i class="bi bi-person-plus me-2 text-accent"></i>Add Reference Candidate</h4>
+<div class="card border-0 shadow-sm"><div class="card-body">
+<form method="post" enctype="multipart/form-data" class="row g-3">{% csrf_token %}
+  <div class="col-md-6"><label class="form-label">Name *</label><input class="form-control" name="name" required></div>
+  <div class="col-md-3"><label class="form-label">Age</label><input class="form-control" name="age" type="number" min="0" max="120"></div>
+  <div class="col-md-3"><label class="form-label">Gender</label><select class="form-select" name="gender"><option value="">—</option><option>Male</option><option>Female</option><option>Other</option></select></div>
+  <div class="col-12"><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2"></textarea></div>
+  <div class="col-12"><label class="form-label">Reference Image * <small class="text-muted">(JPG/PNG/WEBP, max 10 MB, one clear face; use only consented or licensed images)</small></label>
+    <input class="form-control" type="file" name="reference_image" accept=".jpg,.jpeg,.png,.webp" required></div>
+  <div class="col-12"><label class="form-label">Notes</label><textarea class="form-control" name="notes" rows="2"></textarea></div>
+  <div class="col-12"><button class="btn btn-navy">Save &amp; Extract Embedding</button> <a href="/candidates/" class="btn btn-outline-secondary">Cancel</a></div>
+</form></div></div>
+{% endblock %}

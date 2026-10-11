@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant U as User
+  participant V as Django view
+  participant S as search_service
+  participant C as OpenCV / encoder
+  participant M as MongoDB
+  U->>V: POST image / frame
+  V->>S: run_search()
+  S->>C: detect, crop, align, embed
+  S->>M: load candidate embeddings
+  S->>S: rank (cosine / euclidean)
+  S->>M: store history, faces, results
+  S-->>V: ranked results
+  V-->>U: JSON / HTML

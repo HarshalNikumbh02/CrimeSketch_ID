@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+{% load static %}
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}CrimeSketch-ID{% endblock %}</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{% static 'css/main.css' %}">
+  <link rel="icon" type="image/png" href="{% static 'images/favicon.png' %}?v=1">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-navy shadow-sm" id="mainNav">
+  <div class="container-fluid px-4">
+    <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="/dashboard/">
+      <i class="bi bi-shield-lock-fill text-accent fs-5"></i>
+      <span>CrimeSketch<span class="text-accent">-ID</span></span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarMain">
+      {% if current_user %}
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+        <li class="nav-item">
+          <a class="nav-link {% if request.path == '/dashboard/' %}active{% endif %}" href="/dashboard/">
+            <i class="bi bi-speedometer2"></i> Dashboard
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if '/search/sketch/' in request.path %}active{% endif %}" href="/search/sketch/">
+            <i class="bi bi-search"></i> Sketch Search
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if '/search/live/' in request.path %}active{% endif %}" href="/search/live/">
+            <i class="bi bi-camera-video"></i> Live Camera
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if '/candidates/' in request.path %}active{% endif %}" href="/candidates/">
+            <i class="bi bi-people"></i> Candidates
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if '/history/' in request.path %}active{% endif %}" href="/history/">
+            <i class="bi bi-clock-history"></i> History
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if '/analytics/' in request.path %}active{% endif %}" href="/analytics/">
+            <i class="bi bi-bar-chart"></i> Analytics
+          </a>
+        </li>
+        {% if current_user.role == 'admin' %}
+        <li class="nav-item">
+          <a class="nav-link {% if '/evaluation/' in request.path %}active{% endif %}" href="/evaluation/">
+            <i class="bi bi-clipboard-data"></i> Evaluation
+          </a>
+        </li>
+        {% endif %}
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
+            <i class="bi bi-info-circle"></i> Info
+          </a>
+          <ul class="dropdown-menu dropdown-menu-dark">
+            <li><a class="dropdown-item" href="/help/"><i class="bi bi-question-circle me-2"></i>Help</a></li>
+            <li><a class="dropdown-item" href="/about/"><i class="bi bi-file-text me-2"></i>About</a></li>
+          </ul>
+        </li>
+      </ul>
+      <ul class="navbar-nav ms-auto align-items-center gap-2">
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle d-flex align-items-center gap-1" href="#" data-bs-toggle="dropdown">
+            <span class="badge bg-accent text-dark">{{ current_user.role|upper }}</span>
+            <i class="bi bi-person-circle fs-5"></i>
+            {{ current_user.username }}
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark">
+            <li><a class="dropdown-item" href="/profile/"><i class="bi bi-person me-2"></i>Profile</a></li>
+            {% if current_user.role == 'admin' %}
+            <li><a class="dropdown-item" href="/settings/"><i class="bi bi-gear me-2"></i>Settings</a></li>
+            {% endif %}
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-danger" href="/logout/"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
+          </ul>
+        </li>
+      </ul>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+
+<!-- Messages -->
+<div class="container-fluid px-4 mt-3">
+  {% for message in messages %}
+  <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+    <i class="bi bi-{% if message.tags == 'success' %}check-circle{% elif message.tags == 'danger' %}exclamation-triangle{% elif message.tags == 'warning' %}exclamation-circle{% else %}info-circle{% endif %} me-2"></i>
+    {{ message }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Main Content -->
+<main class="container-fluid px-4 py-3">
+  {% block content %}{% endblock %}
+</main>
+
+<!-- Footer -->
+<footer class="footer mt-auto py-3 bg-navy text-light">
+  <div class="container-fluid px-4">
+    <div class="row align-items-center">
+      <div class="col-md-6">
+        <small><i class="bi bi-shield-lock me-1"></i> CrimeSketch-ID &mdash; Academic Research System</small>
+      </div>
+      <div class="col-md-6 text-md-end">
+        <small class="text-warning"><i class="bi bi-exclamation-triangle me-1"></i>
+          This system is an academic/research demonstration. Similarity scores do not constitute identity verification, criminal identification, or legal evidence.
+        </small>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

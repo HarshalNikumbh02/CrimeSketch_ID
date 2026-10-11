@@ -1,0 +1,8 @@
+flowchart LR
+  U[User] --> P1[1 Validate & preprocess]
+  P1 --> P2[2 Detect & crop faces]
+  P2 --> P3[3 Extract embeddings]
+  C[(candidates)] --> P4[4 Match & rank]
+  P3 --> P4
+  P4 --> H[(search_history / detected_faces / search_results)]
+  P4 --> U

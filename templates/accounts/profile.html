@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block content %}
+<h4 class="fw-bold mb-3"><i class="bi bi-person-circle me-2 text-accent"></i>Profile</h4>
+<div class="row g-3"><div class="col-md-6"><div class="card border-0 shadow-sm"><div class="card-body"><dl class="row mb-0">
+<dt class="col-sm-5">Username</dt><dd class="col-sm-7">{{ user_profile.username }}</dd>
+<dt class="col-sm-5">Email</dt><dd class="col-sm-7">{{ user_profile.email|default:"—" }}</dd>
+<dt class="col-sm-5">Role</dt><dd class="col-sm-7"><span class="badge bg-navy">{{ user_profile.role|upper }}</span></dd>
+<dt class="col-sm-5">Created</dt><dd class="col-sm-7">{{ user_profile.created_at|date:"Y-m-d H:i" }}</dd></dl></div></div></div>
+<div class="col-md-6"><div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">Change password</div><div class="card-body">
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="change_password">
+<input class="form-control mb-2" type="password" name="current_password" placeholder="Current password" required>
+<input class="form-control mb-2" type="password" name="new_password" placeholder="New password (min 8)" required>
+<input class="form-control mb-2" type="password" name="confirm_password" placeholder="Confirm new password" required>
+<button class="btn btn-navy btn-sm">Update</button></form></div></div></div></div>
+{% endblock %}

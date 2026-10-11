@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="card border-danger shadow-sm"><div class="card-body">
+<h5 class="text-danger">Delete candidate?</h5><p>This permanently removes <b>{{ candidate.name }}</b> and its embedding.</p>
+<form method="post">{% csrf_token %}<button class="btn btn-danger">Delete</button> <a class="btn btn-outline-secondary" href="/candidates/">Cancel</a></form>
+</div></div>
+{% endblock %}

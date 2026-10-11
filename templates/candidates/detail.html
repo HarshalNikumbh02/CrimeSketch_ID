@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}{{ candidate.name }} — CrimeSketch-ID{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between mb-3"><h4 class="fw-bold">{{ candidate.name }}</h4>
+  <div><a class="btn btn-outline-secondary btn-sm" href="/candidates/{{ candidate.candidate_id }}/edit/">Edit</a>
+  <a class="btn btn-outline-secondary btn-sm" href="/candidates/">Back</a></div></div>
+<div class="row g-3"><div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body text-center">
+  {% if candidate.reference_image_path %}<img src="{{ MEDIA_URL }}{{ candidate.reference_image_path }}" class="img-fluid rounded" alt="">{% endif %}</div></div></div>
+<div class="col-md-8"><div class="card border-0 shadow-sm"><div class="card-body"><dl class="row mb-0">
+  <dt class="col-sm-4">Candidate ID</dt><dd class="col-sm-8"><code>{{ candidate.candidate_id }}</code></dd>
+  <dt class="col-sm-4">Age / Gender</dt><dd class="col-sm-8">{{ candidate.age|default:"—" }} / {{ candidate.gender|default:"—" }}</dd>
+  <dt class="col-sm-4">Description</dt><dd class="col-sm-8">{{ candidate.description|default:"—" }}</dd>
+  <dt class="col-sm-4">Notes</dt><dd class="col-sm-8">{{ candidate.notes|default:"—" }}</dd>
+  <dt class="col-sm-4">Status</dt><dd class="col-sm-8">{{ candidate.status }}</dd>
+  <dt class="col-sm-4">Embedding</dt><dd class="col-sm-8">{% if has_embedding %}{{ embedding_dim }}-d ({{ candidate.embedding_model|default:"unknown model" }}){% else %}<span class="text-danger">missing</span>{% endif %}</dd>
+  <dt class="col-sm-4">Created</dt><dd class="col-sm-8">{{ candidate.created_at }}</dd></dl>
+  {% if current_user.role == 'admin' %}<form method="post" action="/candidates/{{ candidate.candidate_id }}/regenerate/" class="mt-3">{% csrf_token %}
+    <button class="btn btn-outline-primary btn-sm">Regenerate Embedding</button></form>{% endif %}
+</div></div></div></div>
+{% endblock %}

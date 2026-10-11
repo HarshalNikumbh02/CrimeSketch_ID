@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Evaluation — CrimeSketch-ID{% endblock %}
+{% block content %}
+<h4 class="fw-bold mb-3"><i class="bi bi-clipboard-data me-2 text-accent"></i>Evaluation</h4>
+<div class="card border-0 shadow-sm mb-3"><div class="card-body">
+{% if has_dataset %}
+  <p>Dataset found at <code>{{ eval_dir }}</code>. Expected layout: <code>eval_dataset/&lt;candidate_id&gt;/query_image.jpg</code> (query images of the person whose reference is stored under that candidate ID).</p>
+  <form method="post" action="/evaluation/run/" class="row g-2">{% csrf_token %}
+    <div class="col-md-6"><input class="form-control" name="eval_name" placeholder="Run name (optional)"></div>
+    <div class="col-md-3"><button class="btn btn-navy">Run Evaluation</button></div></form>
+{% else %}
+  <div class="alert alert-secondary mb-0">No evaluation dataset configured. Create <code>{{ eval_dir }}</code> with one sub-folder per candidate ID containing query images.</div>
+{% endif %}</div></div>
+<div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-bold">Evaluation runs (measured on this system)</div>
+<div class="table-responsive"><table class="table mb-0"><thead class="table-light"><tr><th>Name</th><th>Date</th><th>References</th><th>Queries</th><th>Top-1</th><th>Top-5</th><th>Top-10</th><th>Top-50</th><th>Avg time</th></tr></thead>
+<tbody>{% for r in runs %}<tr><td>{{ r.name }}</td><td class="small">{{ r.created_at|date:"Y-m-d H:i" }}</td><td>{{ r.dataset_size }}</td><td>{{ r.query_count }}</td>
+<td>{{ r.top_1_accuracy }}%</td><td>{{ r.top_5_accuracy }}%</td><td>{{ r.top_10_accuracy }}%</td><td>{{ r.top_50_accuracy }}%</td><td>{{ r.average_search_time }}s</td></tr>
+{% empty %}<tr><td colspan="9" class="text-center text-muted py-3">No evaluation runs yet.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="alert alert-info small"><b>Case Study Reference Values</b> (from the original CrimeSketch-ID case study, <u>not</u> results of this application): 50,000 historical mugshots, 120 composite sketches, Top-10 = 68%, Top-50 = 85%, average search = 1.8 s.</div>
+{% endblock %}

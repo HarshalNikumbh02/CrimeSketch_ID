@@ -1,0 +1,13 @@
+{% extends 'base_auth.html' %}
+{% block title %}System Error — CrimeSketch-ID{% endblock %}
+{% block auth_content %}
+<div class="text-center mb-4">
+  <i class="bi bi-exclamation-triangle-fill text-danger" style="font-size:3rem"></i>
+  <h4 class="fw-bold mt-2">System Error</h4>
+</div>
+<div class="alert alert-danger">
+  <strong>Error:</strong> {{ error }}
+</div>
+<p class="small text-muted">Please ensure MongoDB is running and correctly configured in your <code>.env</code> file, then reload the page.</p>
+<a href="/dashboard/" class="btn btn-navy w-100">Try Again</a>
+{% endblock %}

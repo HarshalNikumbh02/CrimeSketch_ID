@@ -1,0 +1,15 @@
+venv/
+.env
+__pycache__/
+*.pyc
+media/
+*.log
+.vscode/
+.idea/
+.DS_Store
+session_files/
+staticfiles/
+models/*.onnx
+demo_images/*
+eval_dataset/
+!demo_images/.gitkeep

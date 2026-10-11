@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}Results — CrimeSketch-ID{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="fw-bold mb-0"><i class="bi bi-list-ol me-2 text-accent"></i>Ranked Results</h4>
+  <a href="/search/sketch/" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>New Search</a>
+</div>
+{% if not result.success %}
+  <div class="alert alert-danger"><i class="bi bi-exclamation-triangle me-2"></i>{{ result.error }}</div>
+{% else %}
+  <div class="row g-3">
+    <div class="col-lg-3">
+      <div class="card border-0 shadow-sm"><div class="card-body">
+        {% if uploaded_image %}<img src="{{ MEDIA_URL }}{{ uploaded_image }}" class="img-fluid rounded mb-3" alt="Query image">{% endif %}
+        <div class="small text-muted">
+          Search ID: <code>{{ result.search_id }}</code><br>Type: {{ search_type }}<br>
+          Faces analyzed: {{ result.faces|length }}<br>References searched: {{ result.candidates_searched }}<br>
+          Time: {{ result.processing_time }} s<br>Embedding model: {{ result.embedding_model }}<br>Metric: {{ result.metric }}
+        </div>
+        {% if result.embedding_model == 'hog-fallback' %}
+        <div class="alert alert-info small mt-3 mb-0">Fallback HOG features are in use (weak). Run <code>python manage.py download_models</code> for the pretrained face model.</div>
+        {% endif %}
+      </div></div>
+    </div>
+    <div class="col-lg-9">
+      {% if result.truncated %}<div class="alert alert-warning">Maximum {{ result.max_faces }} faces are supported per analysis.</div>{% endif %}
+      {% for f in result.faces %}
+      <div class="card border-0 shadow-sm mb-3"><div class="card-body">
+        <div class="d-flex gap-3 align-items-center mb-2">
+          {% if f.face_image %}<img src="{{ MEDIA_URL }}{{ f.face_image }}" class="face-thumb" alt="Face">{% endif %}
+          <div><h6 class="fw-bold mb-0">Face #{{ forloop.counter }}</h6>
+          {% if f.confidence != None %}<small class="text-muted">Detection confidence: {{ f.confidence|floatformat:2 }}</small>{% endif %}</div>
+        </div>
+        {% if f.error %}<div class="text-danger small">{{ f.error }}</div>
+        {% elif not f.ranked_candidates %}<div class="text-muted small">No comparable reference embeddings (the reference database may have been built with a different embedding model).</div>
+        {% else %}
+        <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+          <thead class="table-light"><tr><th>Rank</th><th>Candidate</th><th>Similarity Score</th><th>Distance</th></tr></thead>
+          <tbody>{% for c in f.ranked_candidates %}
+            <tr><td>#{{ c.rank }}</td>
+              <td>{% if c.reference_image_path %}<img src="{{ MEDIA_URL }}{{ c.reference_image_path }}" class="cand-thumb me-2" alt="">{% endif %}
+                  <a href="/candidates/{{ c.candidate_id }}/">{{ c.name }}</a></td>
+              <td style="min-width:160px"><b>{{ c.similarity_score }}%</b>
+                <div class="progress score-bar"><div class="progress-bar bg-primary" style="width:{{ c.similarity_score }}%"></div></div></td>
+              <td>{{ c.distance }}</td></tr>{% endfor %}</tbody></table></div>
+        {% endif %}
+      </div></div>
+      {% endfor %}
+      <a href="/history/{{ result.search_id }}/" class="btn btn-outline-primary btn-sm">View in History</a>
+    </div>
+  </div>
+{% endif %}
+{% include 'partials/disclaimer.html' %}
+{% endblock %}

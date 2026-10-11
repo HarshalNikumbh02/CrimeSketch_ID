@@ -1,0 +1,8 @@
+flowchart TB
+  B[Browser: Bootstrap + JS + getUserMedia] -->|HTTP/JSON| D[Django views]
+  D --> S[search_service]
+  S --> P[OpenCV preprocessing]
+  P --> E[Face encoder: SFace / HOG fallback]
+  E --> M[Similarity engine]
+  S <--> DB[(MongoDB)]
+  D --> F[(MEDIA_ROOT images)]

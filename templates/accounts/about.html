@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block content %}
+<h3 class="fw-bold">CrimeSketch-ID</h3><p class="text-muted">AI-Powered Facial Sketch and Live Face Similarity Matching System</p>
+<div class="row g-3">
+<div class="col-md-6"><div class="card border-0 shadow-sm h-100"><div class="card-body"><h6>Project Objective</h6><p>Rank reference images by facial similarity to a query sketch, photo or webcam face, as an academic study.</p>
+<h6>Technology Stack</h6><p>Django, Bootstrap 5, MongoDB (PyMongo), OpenCV, NumPy, scikit-learn.</p>
+<h6>Workflow</h6><p>Upload/capture &rarr; preprocessing &rarr; face detection &rarr; feature extraction &rarr; similarity matching &rarr; ranked candidates.</p></div></div></div>
+<div class="col-md-6"><div class="card border-0 shadow-sm h-100"><div class="card-body"><h6>Architecture</h6><p>Django apps for accounts, dashboard, candidates, search, history, analytics and evaluation; a <code>core</code> package for preprocessing, embeddings, matching and the MongoDB connection.</p>
+<h6>Limitations</h6><p>No sketch-specific training; accuracy not validated unless an evaluation is run; single-process linear search.</p>
+<h6>Future Scope (not implemented)</h6><ul><li>GAN-based sketch-to-photo transformation</li><li>Larger secure datasets</li><li>Improved sketch/photo domain adaptation</li><li>Better feature extraction</li><li>Improved UI</li><li>Faster similarity search</li></ul></div></div></div></div>
+{% include 'partials/disclaimer.html' %}
+{% endblock %}

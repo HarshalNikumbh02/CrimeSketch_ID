@@ -1,0 +1,4 @@
+flowchart LR
+  U[User] -->|image / frame| SYS((CrimeSketch-ID))
+  SYS -->|ranked candidates| U
+  SYS <--> DB[(MongoDB)]

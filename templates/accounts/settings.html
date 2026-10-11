@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block content %}
+<h4 class="fw-bold mb-3"><i class="bi bi-gear me-2 text-accent"></i>Settings</h4>
+<div class="card border-0 shadow-sm"><div class="card-body"><form method="post" class="row g-3">{% csrf_token %}
+<div class="col-md-3"><label class="form-label">Top K Results</label><select name="top_k" class="form-select">{% for k in "5,10,50"|split:"," %}<option value="{{ k }}" {% if top_k|stringformat:"s" == k %}selected{% endif %}>Top {{ k }}</option>{% endfor %}</select></div>
+<div class="col-md-3"><label class="form-label">Max Webcam Faces</label><input type="number" name="max_webcam_faces" min="1" max="10" value="{{ max_webcam_faces }}" class="form-control"></div>
+<div class="col-md-3"><label class="form-label">Similarity Metric</label><select name="similarity_metric" class="form-select"><option value="cosine" {% if similarity_metric == 'cosine' %}selected{% endif %}>Cosine similarity</option><option value="euclidean" {% if similarity_metric == 'euclidean' %}selected{% endif %}>Euclidean distance</option></select></div>
+<div class="col-md-3"><label class="form-label">System Name</label><input name="system_name" value="{{ system_name }}" class="form-control"></div>
+<div class="col-12"><button class="btn btn-navy" {% if current_user.role != 'admin' %}disabled{% endif %}>Save</button>{% if current_user.role != 'admin' %}<small class="text-muted ms-2">Admin only</small>{% endif %}</div>
+</form></div></div>
+{% endblock %}

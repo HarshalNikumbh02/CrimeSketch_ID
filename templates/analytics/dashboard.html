@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Analytics — CrimeSketch-ID{% endblock %}
+{% block content %}
+<h4 class="fw-bold mb-3"><i class="bi bi-bar-chart me-2 text-accent"></i>Analytics</h4>
+<p class="text-muted small">All figures are computed from data stored in MongoDB.</p>
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body text-center"><h3>{{ total_searches }}</h3><small class="text-muted">Total searches</small></div></div></div>
+  <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body text-center"><h3>{{ today_searches }}</h3><small class="text-muted">Today</small></div></div></div>
+  <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body text-center"><h3>{{ total_candidates }}</h3><small class="text-muted">Active candidates</small></div></div></div>
+  <div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body text-center"><h3>{% if avg_processing_time %}{{ avg_processing_time }}s{% else %}—{% endif %}</h3><small class="text-muted">Avg processing time</small></div></div></div>
+</div>
+{% if not has_data %}<div class="alert alert-secondary">Not enough data for this chart.</div>{% else %}
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">Searches by type</div><div class="card-body"><canvas id="typeChart" height="200"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">Searches by date (30 days)</div><div class="card-body"><canvas id="dailyChart" height="200"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">Similarity score distribution (stored results)</div><div class="card-body"><canvas id="scoreChart" height="200"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">Most frequently ranked candidates</div><div class="card-body">
+    {% if top_candidates %}<table class="table table-sm mb-0"><tbody>{% for c in top_candidates %}<tr><td>{{ c.name }}</td><td class="text-end">{{ c.match_count }}</td></tr>{% endfor %}</tbody></table>{% else %}<p class="text-muted mb-0">Not enough data for this chart.</p>{% endif %}</div></div></div>
+</div>{% endif %}
+{{ type_dist|json_script:"d-type" }}{{ daily_labels|json_script:"d-dl" }}{{ daily_values|json_script:"d-dv" }}{{ score_labels|json_script:"d-sl" }}{{ score_values|json_script:"d-sv" }}
+{% endblock %}
+{% block extra_js %}{% if has_data %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const J = id => JSON.parse(document.getElementById(id).textContent);
+const td = J('d-type');
+new Chart(document.getElementById('typeChart'), {type:'doughnut', data:{labels:Object.keys(td), datasets:[{data:Object.values(td), backgroundColor:['#14284b','#4fc3f7','#ffb74d']}]}});
+new Chart(document.getElementById('dailyChart'), {type:'bar', data:{labels:J('d-dl'), datasets:[{label:'Searches', data:J('d-dv'), backgroundColor:'#14284b'}]}, options:{scales:{y:{beginAtZero:true, ticks:{precision:0}}}}});
+new Chart(document.getElementById('scoreChart'), {type:'bar', data:{labels:J('d-sl'), datasets:[{label:'Results', data:J('d-sv'), backgroundColor:'#4fc3f7'}]}, options:{scales:{y:{beginAtZero:true, ticks:{precision:0}}}}});
+</script>{% endif %}{% endblock %}
