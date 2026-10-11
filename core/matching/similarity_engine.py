@@ -90,3 +90,28 @@ def rank_candidates(query_embedding, candidates: List[Dict], metric: str = 'cosi
             'rank': rank,
         })
     return results
+
+
+# Cosine-similarity thresholds above which two faces are treated as "a reference match".
+# sface: 0.363 is the cosine threshold published with the SFace model (OpenCV Zoo benchmark, LFW).
+# hog-fallback: NOT calibrated - an arbitrary conservative default; tune it for your data.
+DEFAULT_THRESHOLDS = {'sface': 0.363, 'hog-fallback': 0.5}
+
+
+def default_threshold(model_name) -> float:
+    return DEFAULT_THRESHOLDS.get(model_name, 0.5)
+
+
+def annotate_matches(ranked: List[Dict], threshold: float) -> str:
+    """
+    Mark every ranked entry with is_match (cosine >= threshold) and return the face's status:
+      'match'     - the best candidate reaches the threshold
+      'unknown'   - candidates were compared but none reaches it  ("Unknown face")
+      'unmatched' - nothing was compared (matching off / no usable references)
+    A match is only a similarity above a threshold - never an identification.
+    """
+    for r in ranked:
+        r['is_match'] = bool(r.get('cosine', 0.0) >= threshold)
+    if not ranked:
+        return 'unmatched'
+    return 'match' if ranked[0]['is_match'] else 'unknown'

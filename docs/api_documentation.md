@@ -7,4 +7,4 @@
 | GET | `/api/candidates/` | candidate list without embeddings |
 | GET | `/api/search/<id>/` | search, faces and ranked results |
 Success: `{"success": true, "search_id": "...", "results": [...]}`. Error: `{"success": false, "error": "No face detected..."}`.
-Each result face: `face_index, bbox, confidence, ranked_candidates[{rank,name,similarity_score,distance,cosine,...}]`.
+Each face also has `match_status` (`match` | `unknown` | `unmatched`), `threshold`, `threshold_pct`, and each candidate `is_match` (cosine ≥ threshold). Each result face: `face_index, bbox, confidence, ranked_candidates[{rank,name,similarity_score,distance,cosine,...}]`.

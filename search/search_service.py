@@ -11,7 +11,7 @@ from django.conf import settings
 from core.database import get_collection
 from core.preprocessing.image_preprocessor import preprocess_image_for_search
 from core.embeddings.face_encoder import extract_embedding_with_model, EmbeddingModelUnavailable, active_model
-from core.matching.similarity_engine import rank_candidates, embedding_to_list
+from core.matching.similarity_engine import rank_candidates, embedding_to_list, default_threshold, annotate_matches
 from core.utils.helpers import generate_id, get_timestamp, save_face_image
 
 logger = logging.getLogger(__name__)
@@ -24,6 +24,7 @@ def get_active_settings():
         'top_k': sys_set.get('top_k', settings.TOP_K_RESULTS),
         'max_webcam_faces': sys_set.get('max_webcam_faces', settings.MAX_WEBCAM_FACES),
         'similarity_metric': sys_set.get('similarity_metric', settings.SIMILARITY_METRIC),
+        'match_threshold': sys_set.get('match_threshold'),   # None -> model default
     }
 
 
@@ -73,7 +74,8 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
                 'error': 'Face embedding model is unavailable. Please complete model setup before running similarity analysis.'}
 
     # ── Step 1: Preprocessing & Face Detection ─────────────────────────────
-    prep_result = preprocess_image_for_search(image_source, max_faces=max_faces)
+    prep_result = preprocess_image_for_search(image_source, max_faces=max_faces,
+                                              sensitive_retry=(search_type != 'WEBCAM'))
 
     if not prep_result['success']:
         return {
@@ -128,6 +130,9 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
 
             # Extract real embedding
             embedding, used_model = extract_embedding_with_model(face_bgr)
+            ranked = rank_candidates(embedding, candidates, metric=metric, top_k=top_k, model_name=used_model)
+            thr = app_settings['match_threshold'] if app_settings['match_threshold'] is not None else default_threshold(used_model)
+            match_status = annotate_matches(ranked, thr)
             emb_list = embedding_to_list(embedding)
 
             # Store detected face record
@@ -142,12 +147,11 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
                 'confidence': face_data.get('confidence'),
                 'detector': face_data.get('detector'),
                 'embedding_model': used_model,
+                'match_status': match_status,
+                'match_threshold': thr,
                 'created_at': get_timestamp(),
             }
             faces_col.insert_one(face_doc)
-
-            # Rank candidates
-            ranked = rank_candidates(embedding, candidates, metric=metric, top_k=top_k, model_name=used_model)
 
             # Store results
             for res in ranked:
@@ -158,6 +162,7 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
                     'similarity_score': res['similarity_score'],
                     'distance': res['distance'],
                     'rank': res['rank'],
+                    'is_match': res['is_match'],
                     'created_at': get_timestamp(),
                 })
 
@@ -167,6 +172,9 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
                 'face_image': face_img_path,
                 'bbox': [int(v) for v in bbox],
                 'confidence': face_data.get('confidence'),
+                'match_status': match_status,
+                'threshold': thr,
+                'threshold_pct': round(thr * 100, 1),
                 'ranked_candidates': ranked,
             })
 
@@ -280,7 +288,7 @@ def analyze_live_frame(img, user=None, match=True, persist=False):
             # empty reference DB: continue with detection-only below
 
     app = _cached('settings', get_active_settings)
-    prep = preprocess_image_for_search(img, max_faces=app['max_webcam_faces'])
+    prep = preprocess_image_for_search(img, max_faces=app['max_webcam_faces'], sensitive_retry=False)
     if not prep['success']:
         if prep.get('no_face'):
             return _live_payload([], img, started, match, 0)
@@ -291,11 +299,15 @@ def analyze_live_frame(img, user=None, match=True, persist=False):
     try:
         for f in prep['faces']:
             entry = {'bbox': [int(v) for v in f['bbox']], 'confidence': f.get('confidence'),
-                     'detector': f.get('detector'), 'ranked_candidates': []}
+                     'detector': f.get('detector'), 'ranked_candidates': [],
+                     'match_status': 'unmatched', 'threshold': None, 'threshold_pct': None}
             if candidates:
                 emb, used_model = extract_embedding_with_model(f['face_bgr'])
                 entry['ranked_candidates'] = rank_candidates(
                     emb, candidates, metric=app['similarity_metric'], top_k=LIVE_TOP_K, model_name=used_model)
+                thr = app['match_threshold'] if app['match_threshold'] is not None else default_threshold(used_model)
+                entry['match_status'] = annotate_matches(entry['ranked_candidates'], thr)
+                entry['threshold'], entry['threshold_pct'] = thr, round(thr * 100, 1)
             faces_out.append(entry)
     except EmbeddingModelUnavailable as exc:
         return {'success': False, 'error': str(exc)}

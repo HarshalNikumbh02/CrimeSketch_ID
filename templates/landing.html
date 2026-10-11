@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CrimeSketch-ID — Facial similarity ranking</title>
-  <meta name="description" content="Academic demonstration: rank reference faces by similarity to a sketch, photo or live camera.">
+  <meta name="description" content="Rank reference faces by similarity to a sketch, photo or live camera.">
   <link rel="icon" href="{% static 'images/favicon.svg' %}" type="image/svg+xml">
   <link rel="icon" href="{% static 'images/favicon-32.png' %}" type="image/png" sizes="32x32">
   <link rel="icon" href="{% static 'images/favicon.ico' %}" sizes="any">
@@ -32,9 +32,9 @@
 <div class="wrap">
   <section class="hero">
     <div class="reveal">
-      <span class="eyebrow">Academic research demonstration</span>
+      <span class="eyebrow">Facial similarity platform</span>
       <h1>Rank faces by <em>similarity</em>, live.</h1>
-      <p class="lead">Upload a sketch or point a camera. CrimeSketch-ID finds every face, compares it with a reference database, and ranks the closest candidates — nothing more, nothing claimed.</p>
+      <p class="lead">Upload a sketch or point a camera. CrimeSketch-ID finds every face, compares it with a reference database, and ranks the closest candidates for human review.</p>
       <div class="d-flex flex-wrap gap-2 mt-4">
         {% if current_user %}<a href="/dashboard/" class="btn btn-navy btn-lg-pill">Open dashboard <i class="bi bi-arrow-right ms-1"></i></a>
         {% else %}<a href="/login/" class="btn btn-navy btn-lg-pill">Sign in <i class="bi bi-arrow-right ms-1"></i></a>{% endif %}
@@ -82,12 +82,12 @@
 
   <section class="section" id="honest">
     <div class="honest">
-      <div><span class="eyebrow">Responsible use</span><h2 class="reveal">Built to be honest about what it is.</h2></div>
+      <div><span class="eyebrow">Responsible use</span><h2 class="reveal">Built for responsible use.</h2></div>
       <ul>
-        <li class="reveal"><i class="bi bi-check2"></i>A similarity score is not a probability of identity and is never legal evidence.</li>
-        <li class="reveal"><i class="bi bi-check2"></i>Only synthetic, consented or appropriately licensed images belong in the reference set.</li>
-        <li class="reveal"><i class="bi bi-check2"></i>Every score comes from a real embedding comparison — nothing is random or hard-coded.</li>
-        <li class="reveal"><i class="bi bi-check2"></i>Accuracy is only reported after you run an evaluation on your own dataset.</li>
+        <li class="reveal"><i class="bi bi-check2"></i>A similarity score is a lead, not a verdict — every result needs human review.</li>
+        <li class="reveal"><i class="bi bi-check2"></i>Role-based access, with every search logged for audit.</li>
+        <li class="reveal"><i class="bi bi-check2"></i>Use only lawfully obtained, authorised images and follow your local privacy rules.</li>
+        <li class="reveal"><i class="bi bi-check2"></i>Accuracy is measured on your own data before you rely on it.</li>
       </ul>
     </div>
     <div class="cta-band reveal">
@@ -97,7 +97,7 @@
   </section>
 </div>
 
-<footer><div class="wrap">CrimeSketch-ID · AI-Powered Facial Sketch and Live Face Similarity Matching System · This system is an academic/research demonstration for facial similarity ranking. Similarity scores do not constitute identity verification, criminal identification, or legal evidence.</div></footer>
+<footer><div class="wrap">CrimeSketch-ID · AI-Powered Facial Sketch and Live Face Similarity Matching System · Similarity scores are investigative leads only. They do not constitute identity verification or legal evidence and must be confirmed by a qualified human reviewer.</div></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
 <script src="{% static 'js/ui.js' %}"></script>
 </body>

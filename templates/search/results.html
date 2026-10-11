@@ -31,6 +31,8 @@
           <div><h6 class="fw-bold mb-0">Face #{{ forloop.counter }}</h6>
           {% if f.confidence != None %}<small class="text-muted">Detection confidence: {{ f.confidence|floatformat:2 }}</small>{% endif %}</div>
         </div>
+        {% if f.match_status == 'unknown' %}<div class="alert alert-secondary py-2 small"><b>Unknown face</b> — no reference reaches the match threshold ({{ f.threshold_pct }}%). Closest candidates are shown for review only.</div>
+        {% elif f.match_status == 'match' %}<div class="alert alert-success py-2 small"><b>Potential similarity</b> — the top candidate reaches the match threshold ({{ f.threshold_pct }}%). This is not an identification.</div>{% endif %}
         {% if f.error %}<div class="text-danger small">{{ f.error }}</div>
         {% elif not f.ranked_candidates %}<div class="text-muted small">No comparable reference embeddings (the reference database may have been built with a different embedding model).</div>
         {% else %}
@@ -39,7 +41,7 @@
           <tbody>{% for c in f.ranked_candidates %}
             <tr><td>#{{ c.rank }}</td>
               <td>{% if c.reference_image_path %}<img src="{{ MEDIA_URL }}{{ c.reference_image_path }}" class="cand-thumb me-2" alt="">{% endif %}
-                  <a href="/candidates/{{ c.candidate_id }}/">{{ c.name }}</a></td>
+                  <a href="/candidates/{{ c.candidate_id }}/">{{ c.name }}</a>{% if not c.is_match %} <span class="badge bg-secondary">below threshold</span>{% endif %}</td>
               <td style="min-width:160px"><b>{{ c.similarity_score }}%</b>
                 <div class="progress score-bar"><div class="progress-bar bg-primary" style="width:{{ c.similarity_score }}%"></div></div></td>
               <td>{{ c.distance }}</td></tr>{% endfor %}</tbody></table></div>

@@ -96,10 +96,7 @@
   </div>
 </div>
 
-<div class="alert alert-warning mt-4 small">
-  <i class="bi bi-shield-exclamation me-2"></i>
-  <strong>Academic Disclaimer:</strong> This system is for research demonstration only. Similarity scores do not constitute identity verification, criminal identification, or legal evidence.
-</div>
+{% include 'partials/disclaimer.html' %}
 {% endblock %}
 {% block extra_js %}
 <script src="{% static 'js/sketch_search.js' %}"></script>

@@ -195,3 +195,11 @@ main{animation:fadeUp .5s var(--ease) both}
 .auth-card{width:100%;max-width:400px;background:#fff;border:1px solid var(--line);border-radius:22px;padding:2.2rem;animation:pop .5s var(--ease)}
 .auth-card h1{font-size:1.5rem;letter-spacing:-.03em;margin:1.2rem 0 .3rem}
 footer.site-foot{width:100%;padding:1.5rem var(--gutter) 2rem;color:var(--muted);font-size:.75rem;border-top:1px solid var(--line)}
+
+.stage .pill{position:absolute;left:50%;bottom:1rem;transform:translate(-50%,8px);background:rgba(15,15,16,.82);color:#fff;font-size:.8rem;padding:.4rem .9rem;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+.stage .pill.show{opacity:1;transform:translate(-50%,0)}
+.face-card.unknown{border-color:#fde68a;background:#fffdf5}
+.face-card.match{border-color:#bbf7d0}
+.tag{font-size:.68rem;border-radius:999px;padding:.15rem .55rem;font-weight:500}
+.tag.match{background:#ecfdf5;color:#047857}.tag.unknown{background:#fffbeb;color:#b45309}.tag.none{background:#f4f4f5;color:#52525b}
+.dim{opacity:.45}

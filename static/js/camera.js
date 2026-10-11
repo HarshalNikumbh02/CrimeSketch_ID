@@ -49,7 +49,7 @@
     stage.classList.remove('live');
     ctx.clearRect(0, 0, overlay.width, overlay.height);
     startBtn.disabled = false; stopBtn.disabled = true;
-    setState('Idle', false); $('chipFaces').textContent = '0';
+    setState('Idle', false); $('chipFaces').textContent = '0'; $('noFace').classList.remove('show');
     resultsEl.innerHTML = '<p class="text-muted small">Camera stopped.</p>';
   }
   stopBtn.onclick = stop;
@@ -102,6 +102,8 @@
     if (d.detector) $('chipDetector').textContent = d.detector;
     $('chipLatency').textContent = d.latency_ms + ' ms';
     $('chipFaces').textContent = d.faces.length;
+    $('noFace').classList.toggle('show', d.faces.length === 0);
+    setState(d.faces.length ? 'Live' : 'Live · no face', true);
     updateTracks(d.faces);
     renderPanel(d);
     if (d.persisted) {
@@ -113,9 +115,11 @@
   function top(f) { return (f.ranked_candidates || [])[0]; }
   function labelFor(f, i) {
     const t = top(f);
-    if (t) return 'Face ' + (i + 1) + ' · ' + t.name + ' · ' + t.similarity_score.toFixed(0) + '%';
+    if (f.match_status === 'match' && t) return 'Face ' + (i + 1) + ' · ' + t.name + ' · ' + t.similarity_score.toFixed(0) + '%';
+    if (f.match_status === 'unknown') return 'Face ' + (i + 1) + ' · Unknown face';
     return 'Face ' + (i + 1) + (f.confidence != null ? ' · ' + Number(f.confidence).toFixed(2) : '');
   }
+  const COLORS = { match: '#34d399', unknown: '#fbbf24', unmatched: '#ffffff' };
 
   function updateTracks(faces) {
     const used = new Set();
@@ -128,7 +132,7 @@
         if (dist < bd && dist < Math.max(w, h) * 0.9) { bd = dist; best = t; }
       });
       if (!best) { best = { id: nextId++, x, y, w, h, a: 0 }; tracks.push(best); }
-      Object.assign(best, { tx: x, ty: y, tw: w, th: h, label: labelFor(f, i), misses: 0, alive: true });
+      Object.assign(best, { tx: x, ty: y, tw: w, th: h, label: labelFor(f, i), status: f.match_status || 'unmatched', misses: 0, alive: true });
       used.add(best.id);
     });
     tracks.forEach(t => { if (!used.has(t.id)) { t.misses++; if (t.misses > MAX_MISSES) t.alive = false; } });
@@ -136,22 +140,30 @@
   }
 
   function renderPanel(d) {
-    const sig = JSON.stringify(d.faces.map(f => [f.confidence && f.confidence.toFixed(1), (f.ranked_candidates || []).map(c => [c.candidate_id, Math.round(c.similarity_score)])]));
+    const sig = JSON.stringify(d.faces.map(f => [f.match_status, f.confidence && f.confidence.toFixed(1), (f.ranked_candidates || []).map(c => [c.candidate_id, Math.round(c.similarity_score)])]));
     if (sig === lastSig && !d.truncated) return;
     lastSig = sig;
-    if (!d.faces.length) { resultsEl.innerHTML = '<p class="text-muted small">No face in view.</p>'; return; }
+    if (!d.faces.length) { resultsEl.innerHTML = '<div class="face-card"><b class="small">No face detected</b><div class="text-muted small">Move into view or face the camera.</div></div>'; return; }
     let html = '';
     if (d.truncated) html += '<div class="alert alert-warning py-2 small">Maximum faces per analysis reached; extra faces are ignored.</div>';
     if (matchToggle.checked && !d.matched) html += '<div class="alert alert-secondary py-2 small">No reference candidates to compare. <a href="/candidates/add/">Add one</a>.</div>';
     d.faces.forEach((f, i) => {
-      html += '<div class="face-card"><div class="d-flex justify-content-between mb-1"><b class="small">Face #' + (i + 1) + '</b>' +
-              '<span class="text-muted small">' + (f.confidence != null ? 'det. ' + Number(f.confidence).toFixed(2) : '') + '</span></div>';
-      (f.ranked_candidates || []).forEach(c => {
-        html += '<div class="row-c"><span>#' + c.rank + ' ' + esc(c.name) + '</span><b>' + c.similarity_score.toFixed(1) + '%</b></div>' +
-                '<div class="rank-bar"><span style="width:' + Math.min(100, c.similarity_score) + '%"></span></div>' +
-                '<div class="text-muted" style="font-size:.7rem;margin-bottom:.2rem">distance ' + c.distance.toFixed(2) + '</div>';
-      });
-      if (!(f.ranked_candidates || []).length) html += '<div class="text-muted small">Detected' + (matchToggle.checked ? ' — no match data' : ' (matching off)') + '</div>';
+      const st = f.match_status || 'unmatched', cands = f.ranked_candidates || [];
+      const tag = st === 'match' ? '<span class="tag match">Potential match</span>'
+                : st === 'unknown' ? '<span class="tag unknown">Unknown face</span>'
+                : '<span class="tag none">' + (matchToggle.checked ? 'Not compared' : 'Detected') + '</span>';
+      html += '<div class="face-card ' + st + '"><div class="d-flex justify-content-between align-items-center mb-1"><b class="small">Face #' + (i + 1) + '</b>' + tag + '</div>';
+      if (st === 'unknown') {
+        html += '<div class="small">No reference reaches the match threshold (' + f.threshold_pct + '%).</div>';
+        if (cands[0]) html += '<div class="text-muted" style="font-size:.72rem;margin-top:.3rem">Closest: ' + esc(cands[0].name) + ' · ' + cands[0].similarity_score.toFixed(1) + '% (below threshold)</div>';
+      } else {
+        cands.forEach(c => {
+          html += '<div class="row-c' + (c.is_match ? '' : ' dim') + '"><span>#' + c.rank + ' ' + esc(c.name) + '</span><b>' + c.similarity_score.toFixed(1) + '%</b></div>' +
+                  '<div class="rank-bar"><span style="width:' + Math.min(100, c.similarity_score) + '%"></span></div>' +
+                  '<div class="text-muted" style="font-size:.7rem;margin-bottom:.2rem">distance ' + c.distance.toFixed(2) + '</div>';
+        });
+        if (!cands.length) html += '<div class="text-muted small">' + (f.confidence != null ? 'Detection confidence ' + Number(f.confidence).toFixed(2) : 'Detected') + '</div>';
+      }
       html += '</div>';
     });
     resultsEl.innerHTML = html;
@@ -166,7 +178,7 @@
       t.x += (t.tx - t.x) * 0.35; t.y += (t.ty - t.y) * 0.35; t.w += (t.tw - t.w) * 0.35; t.h += (t.th - t.h) * 0.35;
       t.a += ((t.alive ? 1 : 0) - t.a) * 0.25;
       const x = t.x * sx, y = t.y * sy, w = t.w * sx, h = t.h * sy;
-      ctx.globalAlpha = t.a; ctx.lineWidth = 2 * dpr; ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = t.a; ctx.lineWidth = 2 * dpr; ctx.strokeStyle = COLORS[t.status] || '#ffffff';
       roundRect(x, y, w, h, 10 * dpr); ctx.stroke();
       ctx.font = '500 ' + 12 * dpr + 'px Inter, system-ui, sans-serif';
       const tw = ctx.measureText(t.label).width + 16 * dpr, th = 22 * dpr, ly = Math.max(0, y - th - 6 * dpr);

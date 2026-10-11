@@ -1,15 +1,17 @@
 {% extends 'base.html' %}
+{% block title %}Help — CrimeSketch-ID{% endblock %}
 {% block content %}
-<h4 class="fw-bold mb-3"><i class="bi bi-question-circle me-2 text-accent"></i>Help</h4>
-
-<div class="card border-0 shadow-sm mb-3"><div class="card-body">
-<h6>What is CrimeSketch-ID?</h6><p>An academic demonstration that ranks reference images by facial similarity to an uploaded sketch/photo or to faces captured from a webcam.</p>
-<h6>How sketch matching works</h6><p>The image is validated, a face is detected, cropped, aligned and resized, converted to an embedding, and compared with stored reference embeddings. The top-K most similar references are shown.</p>
-<h6>How webcam matching works</h6><p>The browser captures a frame; up to 10 faces are detected and each one is matched independently.</p>
-<h6>What is an embedding?</h6><p>A fixed-length numeric vector describing a face so that similar faces lie close together.</p>
-<h6>What does preprocessing do?</h6><p>Detects and crops the face, levels it using eye landmarks where possible, and resizes it so inputs are consistent.</p>
-<h6>What does a similarity score mean?</h6><p>For cosine similarity it is the cosine between two embeddings (negative values shown as 0%). It is <b>not</b> a probability of identity.</p>
-<h6>Limitations</h6><p>Sketch-to-photo matching is hard for general face models; results depend on image quality, pose and the embedding model in use. Treat output as a ranking only.</p>
-</div></div>
+<h4 class="mb-4">Help</h4>
+<div class="row g-3">
+  <div class="col-lg-8"><div class="card"><div class="card-body">
+    <h6>What is CrimeSketch-ID?</h6><p class="text-muted">A facial similarity platform. It ranks the reference images in your database by how similar they are to an uploaded sketch or photo, or to faces seen on a live camera.</p>
+    <h6>Sketch &amp; image search</h6><p class="text-muted">The image is validated, a face is detected, cropped, aligned and converted into a numeric embedding, which is compared with every stored reference. The top-K most similar candidates are listed with a similarity score and distance.</p>
+    <h6>Live camera</h6><p class="text-muted">Faces are detected continuously (up to 10 at once). Each face is compared with the reference database; faces that do not reach the match threshold are shown as <b>Unknown face</b>.</p>
+    <h6>What is an embedding?</h6><p class="text-muted">A fixed-length vector that describes a face so that similar faces lie close together.</p>
+    <h6>What does the similarity score mean?</h6><p class="text-muted">The cosine similarity between two embeddings, shown as a percentage (negative values are shown as 0%). It is <b>not</b> a probability that two images show the same person.</p>
+    <h6>Match threshold</h6><p class="text-muted">Admins set it under Settings. Raising it makes matching stricter (fewer, more confident matches); lowering it finds more candidates but with more false matches.</p>
+    <h6>Getting better results</h6><p class="text-muted mb-0">Use front-facing images with the whole face visible and good contrast. Hand-drawn sketches generally score lower than photographs against photo references, so review the ranked list rather than relying on the top score alone.</p>
+  </div></div></div>
+</div>
 {% include 'partials/disclaimer.html' %}
 {% endblock %}

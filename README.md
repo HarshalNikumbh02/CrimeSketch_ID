@@ -1,7 +1,7 @@
 # CrimeSketch-ID
 **AI-Powered Facial Sketch and Live Face Similarity Matching System** — an academic Django + MongoDB project.
 
-> This system is an academic/research demonstration for facial similarity ranking. Similarity scores do not constitute identity verification, criminal identification, or legal evidence.
+> Similarity scores are investigative leads only. They do not constitute identity verification or legal evidence and must be confirmed by a qualified human reviewer.
 
 ## 1. Overview & Features
 Upload a sketch/photo or capture a webcam frame (up to 10 faces); each face is preprocessed, embedded and ranked against reference embeddings stored in MongoDB. Includes login with roles (ADMIN/OPERATOR), candidate management, search history, analytics from real data, an evaluation module that only reports measured results, settings, help and about pages.
@@ -33,6 +33,10 @@ Set `FACE_DETECTOR=auto|yolo|yunet|haar` and `YOLO_FACE_MODEL=models/yolov8n-fac
 
 ## 4c. Interface
 A minimalist theme with subtle transitions (scroll reveal, count-up numbers, animated score bars, page fade). Animations are disabled for users who enable "reduce motion". A public **landing page** (`/`) precedes the sign-in page.
+
+## 4d. Unknown faces and the match threshold
+Every detected face is labelled one of: **Potential match** (best candidate's cosine similarity ≥ threshold), **Unknown face** (candidates were compared but none reaches the threshold; the closest are still shown, greyed out, for research), or **Not compared** (matching off / empty reference database). A frame with no face shows **No face detected**. On the live camera the box turns green / amber / white accordingly.
+The threshold is set by an admin under **Settings → Match threshold** (blank = automatic). Automatic uses SFace's published cosine threshold **0.363**; for the HOG fallback it is an **uncalibrated 0.5** — tune it on your own data. A "match" is only a similarity above a threshold, never an identification.
 
 ## 5. Setup
 ```bash
@@ -87,5 +91,5 @@ GAN-based sketch-to-photo transformation · larger secure datasets · sketch/pho
 ## 11. Deployment
 `Procfile` runs gunicorn. Set `DEBUG=False`, a strong `SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, an Atlas `MONGODB_URI`, run `python manage.py collectstatic`. Static files are served by WhiteNoise. **Uploaded media on most PaaS disks is ephemeral** — use a persistent volume or object storage. Free tiers may not have the RAM/CPU for OpenCV; verify before relying on one.
 
-## 12. Academic disclaimer
-Use only synthetic, consented or appropriately licensed images. Never use real criminal databases. Results are candidate rankings, not identification or evidence.
+## 12. Responsible use
+Use only lawfully obtained, authorised images and follow your local privacy and data-protection rules. Results are candidate rankings for human review, not identification or evidence.

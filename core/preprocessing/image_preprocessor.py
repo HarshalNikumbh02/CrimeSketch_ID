@@ -49,7 +49,7 @@ def _get_yunet(width, height):
         return None
     try:
         if _yunet is None:
-            _yunet = cv2.FaceDetectorYN_create(str(YUNET_PATH), '', (width, height), 0.7, 0.3, 50)
+            _yunet = cv2.FaceDetectorYN_create(str(YUNET_PATH), '', (width, height), 0.3, 0.3, 50)
             _yunet_size = (width, height)
         elif _yunet_size != (width, height):
             _yunet.setInputSize((width, height))
@@ -98,51 +98,76 @@ def _limit_size(img, max_side=1600):
     return img
 
 
-def detect_faces_detailed(img):
-    """
-    Detect faces. Returns list of dicts:
-      {'bbox': (x, y, w, h), 'confidence': float, 'landmarks': ndarray(5,2)|None, 'detector': str}
-    Sorted by box area, largest first.
-    """
-    h, w = img.shape[:2]
-    out = []
-    pref = _preferred()
-
+def _yolo_step(img, sensitive):
     from core.preprocessing import yolo_detector
-    if pref in ('auto', 'yolo') and yolo_detector.is_available():
-        try:
-            out = yolo_detector.detect(img)
-            out.sort(key=lambda f: f['bbox'][2] * f['bbox'][3], reverse=True)
-            return out
-        except Exception:
-            out = []  # logged in yolo_detector; continue with YuNet/Haar
+    if not yolo_detector.is_available():
+        return None
+    return lambda: yolo_detector.detect(img, conf=0.15 if sensitive else 0.4)
 
-    yunet = _get_yunet(w, h) if pref != 'haar' else None
-    if yunet is not None:
-        _, dets = yunet.detect(img)
-        if dets is not None:
-            for d in dets:
-                x, y, bw, bh = [int(v) for v in d[:4]]
-                x, y = max(0, x), max(0, y)
-                out.append({
-                    'bbox': (x, y, bw, bh),
-                    'confidence': float(d[14]),
-                    'landmarks': d[4:14].reshape(5, 2).astype(np.float32),
-                    'detector': 'YuNet',
-                })
-    else:
+
+def _yunet_step(img, sensitive):
+    h, w = img.shape[:2]
+    det = _get_yunet(w, h)
+    if det is None:
+        return None
+    min_conf = 0.3 if sensitive else 0.7   # detector itself is created permissive; filter here
+
+    def run():
+        out = []
+        _, dets = det.detect(img)
+        for d in (dets if dets is not None else []):
+            if float(d[14]) < min_conf:
+                continue
+            x, y, bw, bh = [int(v) for v in d[:4]]
+            out.append({'bbox': (max(0, x), max(0, y), bw, bh), 'confidence': float(d[14]),
+                        'landmarks': d[4:14].reshape(5, 2).astype(np.float32), 'detector': 'YuNet'})
+        return out
+    return run
+
+
+def _haar_step(img, sensitive):
+    def run():
         gray = cv2.equalizeHist(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
         cascade = _get_haar()
-        rects, _, weights = cascade.detectMultiScale3(
-            gray, scaleFactor=1.1, minNeighbors=5, minSize=(60, 60), outputRejectLevels=True)
-        if len(rects) == 0:
+        attempts = [(1.1, 5, 60), (1.05, 3, 40)] + ([(1.03, 2, 30)] if sensitive else [])
+        rects, weights = [], []
+        for sf, mn, ms in attempts:
             rects, _, weights = cascade.detectMultiScale3(
-                gray, scaleFactor=1.05, minNeighbors=3, minSize=(40, 40), outputRejectLevels=True)
-        for r, wt in zip(rects, np.array(weights).ravel() if len(rects) else []):
-            out.append({'bbox': tuple(int(v) for v in r), 'confidence': float(wt),
-                        'landmarks': None, 'detector': 'Haar'})
-    out.sort(key=lambda f: f['bbox'][2] * f['bbox'][3], reverse=True)
-    return out
+                gray, scaleFactor=sf, minNeighbors=mn, minSize=(ms, ms), outputRejectLevels=True)
+            if len(rects):
+                break
+        weights = np.array(weights).ravel() if len(rects) else []
+        return [{'bbox': tuple(int(v) for v in r), 'confidence': float(wt), 'landmarks': None, 'detector': 'Haar'}
+                for r, wt in zip(rects, weights)]
+    return run
+
+
+_ORDER = {'auto': ('yolo', 'yunet', 'haar'), 'yolo': ('yolo', 'haar'), 'yunet': ('yunet', 'haar'), 'haar': ('haar',)}
+_STEPS = {'yolo': _yolo_step, 'yunet': _yunet_step, 'haar': _haar_step}
+
+
+def detect_faces_detailed(img, sensitive=False):
+    """
+    Detect faces with a fallback chain: the preferred detector(s) first, then Haar as a last resort.
+    A detector that returns nothing (or fails) hands over to the next one, so photo-trained networks
+    that score a pencil sketch below their cutoff no longer cause a false "no face".
+    sensitive=True lowers every confidence cutoff (used for a second pass on single-image searches).
+    Returns [{'bbox': (x, y, w, h), 'confidence': float, 'landmarks': ndarray(5,2)|None, 'detector': str}],
+    largest face first.
+    """
+    for name in _ORDER.get(_preferred(), _ORDER['auto']):
+        step = _STEPS[name](img, sensitive)
+        if step is None:
+            continue
+        try:
+            out = step()
+        except Exception as exc:
+            logger.warning('%s detector failed (%s); trying the next one.', name, exc)
+            continue
+        if out:
+            out.sort(key=lambda f: f['bbox'][2] * f['bbox'][3], reverse=True)
+            return out
+    return []
 
 
 def detect_faces(img):
@@ -199,7 +224,7 @@ def normalize_face(face_img):
     return enhanced.astype(np.float32) / 255.0
 
 
-def preprocess_image_for_search(source, max_faces=10):
+def preprocess_image_for_search(source, max_faces=10, sensitive_retry=True):
     """
     Full pipeline. Returns dict:
       success, error, original, total_detected, truncated,
@@ -212,13 +237,15 @@ def preprocess_image_for_search(source, max_faces=10):
 
     try:
         detections = detect_faces_detailed(img)
+        if not detections and sensitive_retry:
+            detections = detect_faces_detailed(img, sensitive=True)
     except Exception as exc:
         logger.error('Detection failure: %s', exc, exc_info=True)
         return {'success': False, 'faces': [], 'original': img, 'error': 'Face detection failed unexpectedly.'}
 
     if not detections:
         return {'success': False, 'faces': [], 'original': img, 'no_face': True,
-                'error': 'No face detected. Please upload a clearer facial image.'}
+                'error': 'No face detected. Please upload a clearer, front-facing image with the whole face visible.'}
 
     total = len(detections)
     truncated = total > max_faces

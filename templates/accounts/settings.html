@@ -6,6 +6,7 @@
 <div class="col-md-3"><label class="form-label">Max Webcam Faces</label><input type="number" name="max_webcam_faces" min="1" max="10" value="{{ max_webcam_faces }}" class="form-control"></div>
 <div class="col-md-3"><label class="form-label">Similarity Metric</label><select name="similarity_metric" class="form-select"><option value="cosine" {% if similarity_metric == 'cosine' %}selected{% endif %}>Cosine similarity</option><option value="euclidean" {% if similarity_metric == 'euclidean' %}selected{% endif %}>Euclidean distance</option></select></div>
 <div class="col-md-3"><label class="form-label">System Name</label><input name="system_name" value="{{ system_name }}" class="form-control"></div>
+<div class="col-md-4"><label class="form-label">Match threshold (cosine, 0.05–0.95)</label><input name="match_threshold" type="number" step="0.01" min="0.05" max="0.95" value="{{ match_threshold|default_if_none:'' }}" placeholder="auto (model default)" class="form-control"><div class="form-text">Faces whose best candidate scores below this are shown as <b>Unknown face</b>. Leave blank to use the model's default (SFace 0.363). Higher = stricter.</div></div>
 <div class="col-12"><button class="btn btn-navy" {% if current_user.role != 'admin' %}disabled{% endif %}>Save</button>{% if current_user.role != 'admin' %}<small class="text-muted ms-2">Admin only</small>{% endif %}</div>
 </form></div></div>
 {% endblock %}

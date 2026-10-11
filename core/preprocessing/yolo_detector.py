@@ -8,8 +8,8 @@ Optional backend, used automatically when
 Otherwise the preprocessor falls back to YuNet, then Haar. The model is loaded once per process
 and guarded by a lock because Django's dev server is multi-threaded.
 
-Licence note: Ultralytics YOLO and the akanametov weights are AGPL-3.0 - fine for an academic
-project, but review the terms before distributing a hosted service.
+Licence note: Ultralytics YOLO and the akanametov weights are AGPL-3.0. A commercial / closed-source
+deployment needs an Ultralytics enterprise licence (or use the YuNet/Haar detectors instead).
 """
 import importlib.util
 import logging

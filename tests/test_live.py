@@ -198,3 +198,158 @@ class LanAccessTests(MongoTestCase):
         out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, env=env,
                              cwd=str(__import__('django').conf.settings.BASE_DIR)).stdout.strip()
         self.assertEqual(out, "['example.com']")
+
+
+class MatchStatusTests(MongoTestCase):
+    """'match' / 'unknown' / 'unmatched' classification and the threshold setting."""
+
+    def _stream(self, query, match='1'):
+        search_service._last_persist.clear()
+        with mock.patch('search.search_service.preprocess_image_for_search', side_effect=lambda *a, **k: _fake_face_result()), \
+             mock.patch('search.search_service.extract_embedding_with_model',
+                        return_value=(np.array(query, np.float32), 'hog-fallback')):
+            return self.login('op_t').post('/api/webcam/stream/', {'frame': _jpeg(), 'match': match}).json()
+
+    def setUp(self):
+        super().setUp()
+        self.db.candidates.insert_many([
+            {'candidate_id': 'A', 'name': 'Demo Person 01', 'status': 'active', 'embedding': [1.0, 0.0, 0.0], 'embedding_model': 'hog-fallback'},
+            {'candidate_id': 'B', 'name': 'Demo Person 02', 'status': 'active', 'embedding': [0.0, 1.0, 0.0], 'embedding_model': 'hog-fallback'},
+        ])
+
+    def test_unit_annotate(self):
+        from core.matching.similarity_engine import annotate_matches, default_threshold
+        r = [{'cosine': 0.9}, {'cosine': 0.2}]
+        self.assertEqual(annotate_matches(r, 0.5), 'match')
+        self.assertEqual([x['is_match'] for x in r], [True, False])
+        self.assertEqual(annotate_matches([{'cosine': 0.3}], 0.5), 'unknown')
+        self.assertEqual(annotate_matches([], 0.5), 'unmatched')
+        self.assertAlmostEqual(default_threshold('sface'), 0.363)
+
+    def test_similar_face_is_a_match(self):
+        f = self._stream([1.0, 0.05, 0.0])['faces'][0]
+        self.assertEqual(f['match_status'], 'match')
+        self.assertTrue(f['ranked_candidates'][0]['is_match'])
+
+    def test_dissimilar_face_is_unknown(self):
+        f = self._stream([0.0, 0.0, 1.0])['faces'][0]            # orthogonal to every reference
+        self.assertEqual(f['match_status'], 'unknown')
+        self.assertFalse(f['ranked_candidates'][0]['is_match'])
+        self.assertEqual(f['threshold_pct'], 50.0)
+
+    def test_matching_off_is_unmatched(self):
+        self.assertEqual(self._stream([1, 0, 0], match='0')['faces'][0]['match_status'], 'unmatched')
+
+    def test_empty_reference_db_is_unmatched(self):
+        self.db.candidates.delete_many({})
+        search_service.invalidate_cache()
+        self.assertEqual(self._stream([1, 0, 0])['faces'][0]['match_status'], 'unmatched')
+
+    def test_admin_threshold_overrides_default(self):
+        self.db.system_settings.insert_one({'key': 'main', 'match_threshold': 0.999})
+        search_service.invalidate_cache()
+        self.assertEqual(self._stream([1.0, 0.05, 0.0])['faces'][0]['match_status'], 'unknown')  # cos≈0.9988 < 0.999
+
+    def test_settings_page_saves_and_validates_threshold(self):
+        c = self.login('admin_t')
+        base = {'top_k': '5', 'max_webcam_faces': '10', 'similarity_metric': 'cosine', 'system_name': 'X'}
+        c.post('/settings/', dict(base, match_threshold='0.42'))
+        self.assertEqual(self.db.system_settings.find_one({'key': 'main'})['match_threshold'], 0.42)
+        c.post('/settings/', dict(base, match_threshold='5'))                      # invalid -> unchanged
+        self.assertEqual(self.db.system_settings.find_one({'key': 'main'})['match_threshold'], 0.42)
+        c.post('/settings/', dict(base, match_threshold=''))                       # blank -> automatic
+        self.assertIsNone(self.db.system_settings.find_one({'key': 'main'})['match_threshold'])
+
+    def test_sketch_results_page_says_unknown_face(self):
+        with mock.patch('search.search_service.preprocess_image_for_search', side_effect=lambda *a, **k: _fake_face_result()), \
+             mock.patch('search.search_service.extract_embedding_with_model',
+                        return_value=(np.array([0, 0, 1], np.float32), 'hog-fallback')):
+            r = self.login('op_t').post('/search/sketch/', {'sketch_image': _jpeg(), 'search_type': 'IMAGE'})
+        self.assertContains(r, 'Unknown face')
+        self.assertContains(r, 'below threshold')
+
+    def test_full_search_stores_status_in_history(self):
+        with mock.patch('search.search_service.preprocess_image_for_search', side_effect=lambda *a, **k: _fake_face_result()), \
+             mock.patch('search.search_service.extract_embedding_with_model',
+                        return_value=(np.array([0, 0, 1], np.float32), 'hog-fallback')):
+            d = self.login('op_t').post('/api/sketch/analyze/', {'image': _jpeg()}).json()
+        face = self.db.detected_faces.find_one({'search_id': d['search_id']})
+        self.assertEqual(face['match_status'], 'unknown')
+        self.assertTrue(all(r['is_match'] is False for r in self.db.search_results.find({'search_id': d['search_id']})))
+        self.assertContains(self.login('op_t').get(f"/history/{d['search_id']}/"), 'Unknown face')
+
+
+_DET = {'bbox': (10, 20, 100, 120), 'confidence': 0.8, 'landmarks': None, 'detector': 'Haar'}
+
+
+class DetectorChainTests(MongoTestCase):
+    """A detector that finds nothing (e.g. a photo-trained net on a pencil sketch) must not end the search."""
+
+    def _blank(self):
+        return np.full((200, 200, 3), 120, np.uint8)
+
+    def test_empty_yolo_and_yunet_fall_through_to_haar(self):
+        class Empty:
+            def detect(self, img): return (None, None)
+        with mock.patch.object(yolo_detector, 'is_available', return_value=True), \
+             mock.patch.object(yolo_detector, 'detect', return_value=[]), \
+             mock.patch.object(prep, '_get_yunet', return_value=Empty()), \
+             mock.patch.dict(prep._STEPS, {'haar': lambda img, s: (lambda: [dict(_DET)])}):
+            out = prep.detect_faces_detailed(self._blank())
+        self.assertEqual([d['detector'] for d in out], ['Haar'])
+
+    def test_failing_detector_hands_over_to_next(self):
+        with mock.patch.object(yolo_detector, 'is_available', return_value=True), \
+             mock.patch.object(yolo_detector, 'detect', side_effect=RuntimeError('boom')), \
+             mock.patch.dict(prep._STEPS, {'haar': lambda img, s: (lambda: [dict(_DET)])}):
+            self.assertEqual(len(prep.detect_faces_detailed(self._blank())), 1)
+
+    def test_all_empty_returns_nothing(self):
+        with mock.patch.dict(prep._STEPS, {'haar': lambda img, s: (lambda: [])}):
+            self.assertEqual(prep.detect_faces_detailed(self._blank()), [])
+
+    def test_sensitive_mode_lowers_yolo_cutoff(self):
+        with mock.patch.object(yolo_detector, 'is_available', return_value=True), \
+             mock.patch.object(yolo_detector, 'detect', return_value=[]) as y, \
+             mock.patch.dict(prep._STEPS, {'haar': lambda img, s: (lambda: [])}):
+            prep.detect_faces_detailed(self._blank())
+            prep.detect_faces_detailed(self._blank(), sensitive=True)
+        self.assertEqual([c.kwargs['conf'] for c in y.call_args_list], [0.4, 0.15])
+
+    def test_image_search_retries_with_sensitive_pass(self):
+        calls = []
+        def fake(img, sensitive=False):
+            calls.append(sensitive)
+            return [dict(_DET)] if sensitive else []
+        ok, buf = cv2.imencode('.png', self._blank())
+        with mock.patch.object(prep, 'detect_faces_detailed', side_effect=fake):
+            res = prep.preprocess_image_for_search(buf.tobytes())
+        self.assertTrue(res['success'])
+        self.assertEqual(calls, [False, True])
+
+    def test_no_sensitive_retry_when_disabled(self):
+        ok, buf = cv2.imencode('.png', self._blank())
+        with mock.patch.object(prep, 'detect_faces_detailed', return_value=[]) as d:
+            res = prep.preprocess_image_for_search(buf.tobytes(), sensitive_retry=False)
+        self.assertFalse(res['success'])
+        self.assertTrue(res['no_face'])
+        self.assertEqual(d.call_count, 1)
+
+    def test_live_frames_do_not_use_sensitive_retry(self):
+        with mock.patch('search.search_service.preprocess_image_for_search',
+                        return_value={'success': False, 'no_face': True, 'error': 'x', 'faces': []}) as p:
+            search_service.analyze_live_frame(self._blank(), None, match=False)
+        self.assertFalse(p.call_args.kwargs['sensitive_retry'])
+
+
+class WordingTests(MongoTestCase):
+    def test_no_academic_wording_in_pages(self):
+        c = self.login('admin_t')
+        for url in ['/', '/login/', '/dashboard/', '/help/', '/about/', '/search/sketch/', '/search/live/', '/candidates/']:
+            html = c.get(url).content.decode().lower()
+            self.assertNotIn('academic', html, url)
+            self.assertNotIn('research demonstration', html, url)
+
+    def test_accuracy_notice_still_present(self):
+        for url in ['/help/', '/search/sketch/', '/search/live/']:
+            self.assertContains(self.login('op_t').get(url), 'do not constitute identity verification')
