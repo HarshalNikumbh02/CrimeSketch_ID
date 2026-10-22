@@ -58,7 +58,7 @@ def save_uploaded_image(file_obj, subfolder='searches'):
     Returns relative path (for storage in MongoDB).
     """
     filename = secure_filename(file_obj.name)
-    rel_path = os.path.join(subfolder, filename)
+    rel_path = f"{subfolder}/{filename}"          # always forward slashes (URL-safe on Windows too)
     abs_path = os.path.join(settings.MEDIA_ROOT, rel_path)
     os.makedirs(os.path.dirname(abs_path), exist_ok=True)
     with open(abs_path, 'wb') as f:
@@ -73,7 +73,7 @@ def save_face_image(face_bgr, subfolder='detected_faces', prefix='face'):
     Returns relative path.
     """
     filename = f"{prefix}_{generate_id()}.jpg"
-    rel_path = os.path.join(subfolder, filename)
+    rel_path = f"{subfolder}/{filename}"
     abs_path = os.path.join(settings.MEDIA_ROOT, rel_path)
     os.makedirs(os.path.dirname(abs_path), exist_ok=True)
     cv2.imwrite(abs_path, face_bgr)
@@ -105,3 +105,14 @@ def format_processing_time(seconds):
     if seconds < 1:
         return f"{int(seconds * 1000)} ms"
     return f"{seconds:.2f} s"
+
+
+def save_original_image(img_bgr, subfolder='searches', prefix='orig'):
+    """Save the (already decoded) query image as JPEG so results can be compared later. Returns relative path."""
+    filename = f"{prefix}_{generate_id()}.jpg"
+    rel_path = f"{subfolder}/{filename}"
+    abs_path = os.path.join(settings.MEDIA_ROOT, rel_path)
+    os.makedirs(os.path.dirname(abs_path), exist_ok=True)
+    if not cv2.imwrite(abs_path, img_bgr, [cv2.IMWRITE_JPEG_QUALITY, 92]):
+        raise IOError('Could not write image')
+    return rel_path

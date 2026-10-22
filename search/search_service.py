@@ -12,7 +12,7 @@ from core.database import get_collection
 from core.preprocessing.image_preprocessor import preprocess_image_for_search
 from core.embeddings.face_encoder import extract_embedding_with_model, EmbeddingModelUnavailable, active_model
 from core.matching.similarity_engine import rank_candidates, embedding_to_list, default_threshold, annotate_matches
-from core.utils.helpers import generate_id, get_timestamp, save_face_image
+from core.utils.helpers import generate_id, get_timestamp, save_face_image, save_original_image
 
 logger = logging.getLogger(__name__)
 
@@ -100,11 +100,17 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
 
     # ── Step 3: Create search history record ───────────────────────────────
     search_id = generate_id('SRCH')
+    try:
+        image_path = save_original_image(prep_result['original'])
+    except Exception:
+        logger.warning('Could not store the original image for comparison.', exc_info=True)
+        image_path = None
     search_col = get_collection('search_history')
     search_record = {
         'search_id': search_id,
         'search_type': search_type,
         'uploaded_image': original_filename,
+        'image_path': image_path,
         'created_at': get_timestamp(),
         'user': user.get('username') if user else 'anonymous',
         'face_count': len(prep_result['faces']),

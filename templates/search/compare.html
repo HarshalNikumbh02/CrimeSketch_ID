@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Compare — CrimeSketch-ID{% endblock %}
+{% block content %}
+<div id="cmp">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+      <a href="{{ back }}" class="small"><i class="bi bi-arrow-left me-1"></i>Back to search {{ search.search_id }}</a>
+      <h4 class="mb-0 mt-1">Comparison <span class="text-muted fw-normal">· Face #{{ face_no }} vs {{ cand.name }}</span></h4>
+    </div>
+    <div class="d-flex flex-wrap gap-3 align-items-center">
+      <div class="seg" role="group" aria-label="Layout">
+        <button type="button" class="active" data-mode="side">Side by side</button>
+        <button type="button" data-mode="overlay">Overlay</button>
+      </div>
+      <div class="seg" role="group" aria-label="Scope">
+        <button type="button" class="active" data-scope="face">Face</button>
+        <button type="button" data-scope="full">Full image</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- side-by-side -->
+  <div class="row g-4 align-items-stretch" id="sideView">
+    <div class="col-lg-5">
+      <div class="cmp-panel">
+        <div class="cmp-label"><span class="tag none">Query</span><span class="small text-muted">{{ search.search_type|title }}{% if search.uploaded_image %} · {{ search.uploaded_image }}{% endif %}</span></div>
+        <div class="cmp-frame">{% if q_crop %}<img data-face="{{ MEDIA_URL }}{{ q_crop|slashes }}" data-full="{% if q_full %}{{ MEDIA_URL }}{{ q_full|slashes }}{% endif %}" src="{{ MEDIA_URL }}{{ q_crop|slashes }}" alt="Query face">{% else %}<span class="text-muted small">Image not available</span>{% endif %}</div>
+        <div class="small text-muted mt-3">Searched {{ search.created_at|date:"Y-m-d H:i" }} UTC{% if face.confidence != None %} · detection confidence {{ face.confidence|floatformat:2 }}{% endif %}</div>
+      </div>
+    </div>
+
+    <div class="col-lg-2">
+      <div class="cmp-score {% if result.is_match %}is-match{% elif result.is_match == False %}is-below{% endif %}">
+        <div class="small text-muted">Similarity score</div>
+        <div class="big" data-count="{{ result.similarity_score }}" data-decimals="1" data-suffix="%">{{ result.similarity_score }}%</div>
+        <div class="progress mt-2"><div class="progress-bar" style="width:{{ result.similarity_score }}%"></div></div>
+        <dl class="cmp-meta">
+          <dt>Rank</dt><dd>#{{ result.rank }} of {{ total }}</dd>
+          <dt>Distance</dt><dd>{{ result.distance }}</dd>
+          {% if threshold_pct %}<dt>Threshold</dt><dd>{{ threshold_pct }}%</dd>{% endif %}
+        </dl>
+        {% if result.is_match %}<span class="tag match">Potential match</span>
+        {% elif result.is_match == False %}<span class="tag unknown">Below threshold</span>{% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="cmp-panel">
+        <div class="cmp-label"><span class="tag none">Reference</span><a class="small" href="/candidates/{{ cand.candidate_id }}/">{{ cand.name }}</a></div>
+        <div class="cmp-frame">{% if c_crop %}<img data-face="{{ MEDIA_URL }}{{ c_crop|slashes }}" data-full="{% if c_full %}{{ MEDIA_URL }}{{ c_full|slashes }}{% endif %}" src="{{ MEDIA_URL }}{{ c_crop|slashes }}" alt="Reference face">{% else %}<span class="text-muted small">Image not available</span>{% endif %}</div>
+        <div class="small text-muted mt-3"><code>{{ cand.candidate_id }}</code>{% if cand.age %} · {{ cand.age }}{% endif %}{% if cand.gender %} · {{ cand.gender }}{% endif %}{% if cand.description %}<br>{{ cand.description }}{% endif %}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- overlay -->
+  <div class="d-none" id="overlayView">
+    <div class="row justify-content-center"><div class="col-lg-6">
+      <div class="cmp-panel">
+        <div class="cmp-frame overlay-stack">
+          {% if q_crop %}<img data-face="{{ MEDIA_URL }}{{ q_crop|slashes }}" data-full="{% if q_full %}{{ MEDIA_URL }}{{ q_full|slashes }}{% endif %}" src="{{ MEDIA_URL }}{{ q_crop|slashes }}" alt="Query">{% endif %}
+          {% if c_crop %}<img id="overTop" data-face="{{ MEDIA_URL }}{{ c_crop|slashes }}" data-full="{% if c_full %}{{ MEDIA_URL }}{{ c_full|slashes }}{% endif %}" src="{{ MEDIA_URL }}{{ c_crop|slashes }}" alt="Reference" style="opacity:.5">{% endif %}
+        </div>
+        <div class="d-flex align-items-center gap-3 mt-3"><span class="small text-muted">Query</span>
+          <input type="range" class="form-range flex-grow-1" id="blend" min="0" max="100" value="50"><span class="small text-muted">Reference</span></div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- other candidates -->
+  <div class="d-flex justify-content-between align-items-center mt-5 mb-2">
+    <h6 class="mb-0">Ranked candidates for this face</h6>
+    <div class="d-flex gap-2">
+      {% if prev %}<a id="prevLink" href="{{ prev.url }}" class="btn btn-outline-secondary btn-sm" title="Previous (←)"><i class="bi bi-chevron-left"></i></a>{% endif %}
+      <span class="small text-muted align-self-center">{{ position }} / {{ total }}</span>
+      {% if next %}<a id="nextLink" href="{{ next.url }}" class="btn btn-outline-secondary btn-sm" title="Next (→)"><i class="bi bi-chevron-right"></i></a>{% endif %}
+    </div>
+  </div>
+  <div class="strip">
+    {% for r in ranked %}
+    <a href="{{ r.url }}" class="strip-item {% if r.current %}active{% endif %}">
+      {% if r.thumb %}<img src="{{ MEDIA_URL }}{{ r.thumb|slashes }}" alt="">{% else %}<span class="ph"></span>{% endif %}
+      <span class="n">#{{ r.rank }} {{ r.name }}</span><span class="s">{{ r.score }}%{% if r.is_match == False %} · below threshold{% endif %}</span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% include 'partials/disclaimer.html' %}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/compare.js' %}"></script>{% endblock %}

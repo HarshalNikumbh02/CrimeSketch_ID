@@ -1,16 +1,17 @@
-"""
-CrimeSketch-ID - Dashboard Views
-"""
+"""CrimeSketch-ID - Landing page and dashboard (all figures come from MongoDB)."""
 import logging
+from collections import Counter
 from datetime import datetime, timedelta
+
 from django.shortcuts import render, redirect
+
 from accounts.decorators import login_required
 from core.database import get_collection, ping_database
 from core.embeddings.face_encoder import get_encoder_info
+from core.preprocessing import yolo_detector
 from core.preprocessing.image_preprocessor import detector_name
 
 logger = logging.getLogger(__name__)
-
 
 LANDING_STEPS = [
     ('Upload or stream', 'A sketch, a photo, or live video from your camera.'),
@@ -27,64 +28,94 @@ def landing_view(request):
     return render(request, 'landing.html', {'steps': LANDING_STEPS})
 
 
+def _fmt_time(pt):
+    if pt is None:
+        return '—'
+    return f"{pt:.2f}s" if pt >= 1 else f"{int(pt * 1000)}ms"
+
+
+def activity_series(search_col, days=14):
+    """Searches per day for the last `days` days (zero-filled). Real data only."""
+    today = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    start = today - timedelta(days=days - 1)
+    counts = Counter(d['created_at'].date() for d in
+                     search_col.find({'created_at': {'$gte': start}}, {'created_at': 1}) if d.get('created_at'))
+    series = [{'label': (start + timedelta(days=i)).strftime('%d %b'),
+               'count': counts.get((start + timedelta(days=i)).date(), 0)} for i in range(days)]
+    peak = max((s['count'] for s in series), default=0)
+    for s in series:
+        s['pct'] = round(s['count'] / peak * 100) if peak else 0
+    return series, sum(s['count'] for s in series)
+
+
+def outcome_summary(faces_col):
+    """How analysed faces were classified: potential match / unknown face / not compared."""
+    raw = Counter()
+    for d in faces_col.aggregate([{'$group': {'_id': '$match_status', 'count': {'$sum': 1}}}]):
+        raw[d['_id'] or 'unmatched'] += d['count']      # None (older records) and 'unmatched' are one bucket
+    match, unknown = raw.get('match', 0), raw.get('unknown', 0)
+    other = sum(v for k, v in raw.items() if k not in ('match', 'unknown'))
+    total = match + unknown + other
+
+    def pct(n):
+        return round(n / total * 100, 1) if total else 0
+    return {'total': total, 'match': match, 'unknown': unknown, 'other': other,
+            'match_pct': pct(match), 'unknown_pct': pct(unknown), 'other_pct': pct(other)}
+
+
 @login_required
 def dashboard_view(request):
     try:
         if not ping_database():
             return render(request, 'dashboard/error.html', {
-                'error': 'MongoDB is not reachable. Please ensure MongoDB is running.'
-            })
+                'error': 'MongoDB is not reachable. Please ensure MongoDB is running.'})
 
         search_col = get_collection('search_history')
         candidates_col = get_collection('candidates')
+        faces_col = get_collection('detected_faces')
 
         total_candidates = candidates_col.count_documents({'status': 'active'})
+        refs_ready = candidates_col.count_documents(
+            {'status': 'active', 'embedding': {'$exists': True, '$ne': None}})
         total_searches = search_col.count_documents({})
         today = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
         today_searches = search_col.count_documents({'created_at': {'$gte': today}})
 
-        # Average processing time
-        pt_pipeline = [
+        pt = list(search_col.aggregate([
             {'$match': {'processing_time': {'$exists': True, '$ne': None}}},
-            {'$group': {'_id': None, 'avg': {'$avg': '$processing_time'}}}
-        ]
-        pt_result = list(search_col.aggregate(pt_pipeline))
-        avg_pt = round(pt_result[0]['avg'], 2) if pt_result and pt_result[0].get('avg') is not None else None
+            {'$group': {'_id': None, 'avg': {'$avg': '$processing_time'}}}]))
+        avg_pt = round(pt[0]['avg'], 2) if pt and pt[0].get('avg') is not None else None
 
-        # Recent searches
-        recent_searches = list(search_col.find().sort('created_at', -1).limit(5))
-        for s in recent_searches:
-            s['_id'] = str(s['_id'])
-            pt = s.get('processing_time')
-            s['pt_display'] = f"{pt:.2f}s" if pt and pt >= 1 else (f"{int(pt*1000)}ms" if pt else '—')
+        recent = list(search_col.find().sort('created_at', -1).limit(6))
+        for s in recent:
+            s['pt_display'] = _fmt_time(s.get('processing_time'))
+            face = faces_col.find_one({'search_id': s.get('search_id'), 'face_index': 0}, {'face_image': 1})
+            s['thumb'] = (face or {}).get('face_image')
 
-        # Search type distribution for mini chart
-        type_pipeline = [
-            {'$group': {'_id': '$search_type', 'count': {'$sum': 1}}}
-        ]
-        type_dist = {doc['_id']: doc['count'] for doc in search_col.aggregate(type_pipeline)}
+        type_dist = {d['_id']: d['count'] for d in
+                     search_col.aggregate([{'$group': {'_id': '$search_type', 'count': {'$sum': 1}}}])}
 
         top_matches = []
         for item in get_collection('search_results').aggregate([
                 {'$match': {'rank': 1}}, {'$group': {'_id': '$candidate_id', 'count': {'$sum': 1}}},
                 {'$sort': {'count': -1}}, {'$limit': 5}]):
             cand = candidates_col.find_one({'candidate_id': item['_id']}, {'name': 1})
-            top_matches.append({'name': cand['name'] if cand else 'Unknown', 'count': item['count']})
+            top_matches.append({'name': cand['name'] if cand else 'Removed candidate', 'count': item['count']})
 
-        encoder_info = get_encoder_info()
+        activity, activity_total = activity_series(search_col)
+        encoder = get_encoder_info()
+        detector = detector_name()
 
         return render(request, 'dashboard/dashboard.html', {
-            'total_candidates': total_candidates,
-            'total_searches': total_searches,
-            'today_searches': today_searches,
-            'avg_processing_time': avg_pt,
-            'recent_searches': recent_searches,
-            'type_dist': type_dist,
-            'encoder_info': encoder_info,
-            'detector': detector_name(),
-            'top_matches': top_matches,
+            'total_candidates': total_candidates, 'refs_ready': refs_ready,
+            'total_searches': total_searches, 'today_searches': today_searches,
+            'avg_processing_time': avg_pt, 'recent_searches': recent, 'type_dist': type_dist,
+            'top_matches': top_matches, 'activity': activity, 'activity_total': activity_total,
+            'outcomes': outcome_summary(faces_col), 'encoder_info': encoder,
+            'detector': detector, 'yolo_active': detector == 'YOLOv8-face',
+            'yolo_installed': yolo_detector.is_available(),
         })
-
-    except Exception as e:
-        logger.error(f"Dashboard error: {e}", exc_info=True)
-        return render(request, 'dashboard/error.html', {'error': 'The dashboard could not be loaded. Check that MongoDB is running.'})
+    except Exception:
+        logger.error('Dashboard error', exc_info=True)
+        return render(request, 'dashboard/error.html', {
+            'error': 'The dashboard could not be loaded. Check that MongoDB is running.'})

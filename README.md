@@ -38,6 +38,12 @@ A minimalist theme with subtle transitions (scroll reveal, count-up numbers, ani
 Every detected face is labelled one of: **Potential match** (best candidate's cosine similarity ≥ threshold), **Unknown face** (candidates were compared but none reaches the threshold; the closest are still shown, greyed out, for research), or **Not compared** (matching off / empty reference database). A frame with no face shows **No face detected**. On the live camera the box turns green / amber / white accordingly.
 The threshold is set by an admin under **Settings → Match threshold** (blank = automatic). Automatic uses SFace's published cosine threshold **0.363**; for the HOG fallback it is an **uncalibrated 0.5** — tune it on your own data. A "match" is only a similarity above a threshold, never an identification.
 
+## 4e. Side-by-side comparison
+On the results page (and in History) click any ranked candidate to open the **comparison view**: the query face on the left, the reference candidate on the right, with the similarity score, distance, rank and threshold status in between. Switch between **Side by side** and **Overlay** (blend slider), between **Face** crop and **Full image**, and move through the other ranked candidates with the strip or the ←/→ keys. The original query image is stored with every search (`media/searches/`), and full-resolution crops are generated on demand and cached in `media/compare/`.
+
+## 4f. Dashboard
+Every dashboard figure comes from MongoDB: totals, a 14-day activity chart, match outcomes (potential match / unknown face / not compared), system status (database, embedding model, detector, YOLO, reference embeddings ready) and recent searches with face thumbnails. Empty sections say "Not enough data" instead of showing placeholder numbers.
+
 ## 5. Setup
 ```bash
 python -m venv venv

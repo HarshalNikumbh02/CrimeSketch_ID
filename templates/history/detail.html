@@ -7,11 +7,11 @@ Type: <b>{{ search.search_type }}</b> &middot; Date: {{ search.created_at|date:"
 Faces: {{ search.face_count }} &middot; Processing time: {{ search.processing_time_display }} &middot; Status: {{ search.status }}
 {% if search.uploaded_image %}&middot; File: {{ search.uploaded_image }}{% endif %}</div></div>
 {% for f in faces %}<div class="card border-0 shadow-sm mb-3"><div class="card-body">
-  <div class="d-flex gap-3 align-items-center mb-2">{% if f.face_image %}<img src="{{ MEDIA_URL }}{{ f.face_image }}" class="face-thumb" alt="">{% endif %}
+  <div class="d-flex gap-3 align-items-center mb-2">{% if f.face_image %}<img src="{{ MEDIA_URL }}{{ f.face_image|slashes }}" class="face-thumb" alt="">{% endif %}
   <div><h6 class="fw-bold mb-0">Face #{{ f.face_index|add:1 }} {% if f.match_status == 'match' %}<span class="badge bg-success">above threshold</span>{% elif f.match_status == 'unknown' %}<span class="badge bg-secondary">Unknown face</span>{% endif %}</h6>{% if f.confidence != None %}<small class="text-muted">Detection confidence {{ f.confidence|floatformat:2 }}</small>{% endif %}</div></div>
-  <div class="table-responsive"><table class="table table-sm mb-0"><thead class="table-light"><tr><th>Rank</th><th>Candidate</th><th>Similarity Score</th><th>Distance</th></tr></thead>
-  <tbody>{% for r in f.results %}<tr><td>#{{ r.rank }}</td><td>{% if r.candidate_image %}<img src="{{ MEDIA_URL }}{{ r.candidate_image }}" class="cand-thumb me-2" alt="">{% endif %}{{ r.candidate_name }}</td>
-  <td>{{ r.similarity_score }}%</td><td>{{ r.distance }}</td></tr>{% empty %}<tr><td colspan="4" class="text-muted">No ranked results stored.</td></tr>{% endfor %}</tbody></table></div>
+  <div class="table-responsive"><table class="table table-sm mb-0"><thead class="table-light"><tr><th>Rank</th><th>Candidate</th><th>Similarity Score</th><th>Distance</th><th></th></tr></thead>
+  <tbody>{% for r in f.results %}<tr class="clickable-row" data-href="/search/compare/{{ search.search_id }}/{{ f.face_doc_id }}/{{ r.candidate_id }}/"><td>#{{ r.rank }}</td><td>{% if r.candidate_image %}<img src="{{ MEDIA_URL }}{{ r.candidate_image|slashes }}" class="cand-thumb me-2" alt="">{% endif %}<a class="row-link" href="/search/compare/{{ search.search_id }}/{{ f.face_doc_id }}/{{ r.candidate_id }}/">{{ r.candidate_name }}</a></td>
+  <td>{{ r.similarity_score }}%</td><td>{{ r.distance }}</td><td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="/search/compare/{{ search.search_id }}/{{ f.face_doc_id }}/{{ r.candidate_id }}/">Compare</a></td></tr>{% empty %}<tr><td colspan="5" class="text-muted">No ranked results stored.</td></tr>{% endfor %}</tbody></table></div>
 </div></div>{% empty %}<div class="alert alert-secondary">No detected faces stored for this search.</div>{% endfor %}
 {% include 'partials/disclaimer.html' %}
 {% endblock %}

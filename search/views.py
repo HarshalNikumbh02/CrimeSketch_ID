@@ -246,3 +246,58 @@ def api_search_detail(request, search_id):
         f['results'] = res
         faces.append(f)
     return JsonResponse({'success': True, 'search': search, 'faces': faces})
+
+
+@login_required
+def compare_view(request, search_id, face_doc_id, candidate_id):
+    """Side-by-side comparison of a query face with one ranked reference candidate."""
+    from django.contrib import messages
+    from core.database import get_collection
+    from core.utils.compare import query_crop, candidate_crop
+
+    search = get_collection('search_history').find_one({'search_id': search_id})
+    if not search:
+        messages.error(request, 'Search record not found.')
+        return redirect('/history/')
+    if request.mongo_user.get('role') != 'admin' and search.get('user') != request.mongo_user.get('username'):
+        messages.error(request, 'Access denied.')
+        return redirect('/history/')
+    back = f'/history/{search_id}/'
+
+    face = get_collection('detected_faces').find_one({'face_doc_id': face_doc_id, 'search_id': search_id})
+    results = list(get_collection('search_results').find({'detected_face_id': face_doc_id}).sort('rank', 1))
+    current = next((r for r in results if r.get('candidate_id') == candidate_id), None)
+    cand = get_collection('candidates').find_one({'candidate_id': candidate_id}, {'embedding': 0})
+    if not face or not current:
+        messages.error(request, 'That comparison is not available.')
+        return redirect(back)
+    if not cand:
+        messages.warning(request, 'This candidate has since been removed from the reference database.')
+        return redirect(back)
+
+    names = {c['candidate_id']: c for c in get_collection('candidates').find(
+        {'candidate_id': {'$in': [r['candidate_id'] for r in results]}}, {'embedding': 0})}
+    ranked = []
+    for r in results:
+        c = names.get(r['candidate_id'])
+        if not c:
+            continue
+        ranked.append({
+            'rank': r.get('rank'), 'candidate_id': r['candidate_id'], 'name': c.get('name', 'Unknown'),
+            'thumb': c.get('face_image_path') or c.get('reference_image_path'),
+            'score': r.get('similarity_score'), 'is_match': r.get('is_match'),
+            'url': f'/search/compare/{search_id}/{face_doc_id}/{r["candidate_id"]}/',
+            'current': r['candidate_id'] == candidate_id,
+        })
+    pos = next((i for i, r in enumerate(ranked) if r['current']), 0)
+
+    return render(request, 'search/compare.html', {
+        'search': search, 'face': face, 'result': current, 'cand': cand, 'ranked': ranked,
+        'prev': ranked[pos - 1] if pos > 0 else None,
+        'next': ranked[pos + 1] if pos + 1 < len(ranked) else None,
+        'position': pos + 1, 'total': len(ranked), 'face_no': (face.get('face_index') or 0) + 1,
+        'q_crop': query_crop(search, face), 'q_full': search.get('image_path'),
+        'c_crop': candidate_crop(cand), 'c_full': cand.get('reference_image_path') or cand.get('reference_image'),
+        'back': back,
+        'threshold_pct': round(face['match_threshold'] * 100, 1) if face.get('match_threshold') is not None else None,
+    })

@@ -27,7 +27,7 @@
       {% for f in result.faces %}
       <div class="card border-0 shadow-sm mb-3"><div class="card-body">
         <div class="d-flex gap-3 align-items-center mb-2">
-          {% if f.face_image %}<img src="{{ MEDIA_URL }}{{ f.face_image }}" class="face-thumb" alt="Face">{% endif %}
+          {% if f.face_image %}<img src="{{ MEDIA_URL }}{{ f.face_image|slashes }}" class="face-thumb" alt="Face">{% endif %}
           <div><h6 class="fw-bold mb-0">Face #{{ forloop.counter }}</h6>
           {% if f.confidence != None %}<small class="text-muted">Detection confidence: {{ f.confidence|floatformat:2 }}</small>{% endif %}</div>
         </div>
@@ -37,14 +37,15 @@
         {% elif not f.ranked_candidates %}<div class="text-muted small">No comparable reference embeddings (the reference database may have been built with a different embedding model).</div>
         {% else %}
         <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-          <thead class="table-light"><tr><th>Rank</th><th>Candidate</th><th>Similarity Score</th><th>Distance</th></tr></thead>
+          <thead class="table-light"><tr><th>Rank</th><th>Candidate</th><th>Similarity Score</th><th>Distance</th><th></th></tr></thead>
           <tbody>{% for c in f.ranked_candidates %}
-            <tr><td>#{{ c.rank }}</td>
-              <td>{% if c.reference_image_path %}<img src="{{ MEDIA_URL }}{{ c.reference_image_path }}" class="cand-thumb me-2" alt="">{% endif %}
-                  <a href="/candidates/{{ c.candidate_id }}/">{{ c.name }}</a>{% if not c.is_match %} <span class="badge bg-secondary">below threshold</span>{% endif %}</td>
+            <tr class="clickable-row" data-href="/search/compare/{{ result.search_id }}/{{ f.face_doc_id }}/{{ c.candidate_id }}/"><td>#{{ c.rank }}</td>
+              <td>{% if c.reference_image_path %}<img src="{{ MEDIA_URL }}{{ c.reference_image_path|slashes }}" class="cand-thumb me-2" alt="">{% endif %}
+                  <a class="row-link" href="/search/compare/{{ result.search_id }}/{{ f.face_doc_id }}/{{ c.candidate_id }}/">{{ c.name }}</a>{% if not c.is_match %} <span class="badge bg-secondary">below threshold</span>{% endif %}</td>
               <td style="min-width:160px"><b>{{ c.similarity_score }}%</b>
                 <div class="progress score-bar"><div class="progress-bar bg-primary" style="width:{{ c.similarity_score }}%"></div></div></td>
-              <td>{{ c.distance }}</td></tr>{% endfor %}</tbody></table></div>
+              <td>{{ c.distance }}</td>
+              <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="/search/compare/{{ result.search_id }}/{{ f.face_doc_id }}/{{ c.candidate_id }}/"><i class="bi bi-layout-split me-1"></i>Compare</a></td></tr>{% endfor %}</tbody></table></div>
         {% endif %}
       </div></div>
       {% endfor %}

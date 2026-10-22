@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}Dashboard — CrimeSketch-ID{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
@@ -6,7 +7,7 @@
   <div class="d-flex gap-2"><a href="/search/sketch/" class="btn btn-navy">Sketch search</a><a href="/search/live/" class="btn btn-outline-secondary">Live camera</a></div>
 </div>
 
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-3">
   <div class="col-6 col-lg-3"><div class="card stat"><div class="num" data-count="{{ total_candidates }}">{{ total_candidates }}</div><div class="lbl">Reference candidates</div></div></div>
   <div class="col-6 col-lg-3"><div class="card stat"><div class="num" data-count="{{ total_searches }}">{{ total_searches }}</div><div class="lbl">Total searches</div></div></div>
   <div class="col-6 col-lg-3"><div class="card stat"><div class="num" data-count="{{ today_searches }}">{{ today_searches }}</div><div class="lbl">Today</div></div></div>
@@ -15,41 +16,67 @@
     <div class="lbl">Avg processing time</div></div></div>
 </div>
 
-<div class="row g-3 mb-4">
-  <div class="col-lg-7"><div class="card h-100"><div class="card-header">Workflow</div><div class="card-body">
-    <ol class="list-unstyled mb-0">
-      {% for step in "Upload / capture,Preprocessing,Face detection,Feature extraction,Similarity matching,Ranked candidates"|split:"," %}
-      <li class="d-flex align-items-center gap-3 py-2 {% if not forloop.last %}border-bottom{% endif %}" style="border-color:var(--line)!important">
-        <span class="text-muted small" style="width:1.4rem">0{{ forloop.counter }}</span><span class="small fw-medium">{{ step }}</span></li>
-      {% endfor %}
-    </ol></div></div></div>
-  <div class="col-lg-5"><div class="card h-100"><div class="card-header">Engine</div><div class="card-body small">
-    <div class="d-flex justify-content-between py-2 border-bottom" style="border-color:var(--line)!important"><span class="text-muted">Embedding</span><span>{{ encoder_info.method }}</span></div>
-    <div class="d-flex justify-content-between py-2 border-bottom" style="border-color:var(--line)!important"><span class="text-muted">Dimension</span><span>{{ encoder_info.dim }}</span></div>
-    <div class="d-flex justify-content-between py-2"><span class="text-muted">Face detector</span><span>{{ detector }}</span></div>
-    {% if encoder_info.is_fallback %}<div class="alert alert-info small mt-3 mb-0">Fallback features active. Run <code>python manage.py download_models</code>.</div>{% endif %}
-  </div></div></div>
+<div class="row g-3 mb-3">
+  <div class="col-lg-8"><div class="card h-100">
+    <div class="card-header d-flex justify-content-between"><span>Activity · last 14 days</span><span class="text-muted fw-normal small">{{ activity_total }} search{{ activity_total|pluralize:"es" }}</span></div>
+    <div class="card-body">
+      {% if activity_total %}
+      <div class="bars">{% for d in activity %}
+        <div class="col-bar" title="{{ d.label }}: {{ d.count }} search{{ d.count|pluralize:'es' }}">
+          <div class="bar {% if not d.count %}zero{% endif %}" style="height:{% if d.count %}{{ d.pct }}{% else %}3{% endif %}%;--i:{{ forloop.counter0 }}"></div>
+          <span class="bl">{% if forloop.first or forloop.last or forloop.counter0|divisibleby:"3" %}{{ d.label }}{% endif %}</span>
+        </div>{% endfor %}
+      </div>
+      {% else %}<div class="text-center text-muted small py-5">Not enough data yet. Run a search to see activity here.</div>{% endif %}
+    </div></div></div>
+
+  <div class="col-lg-4"><div class="card h-100">
+    <div class="card-header">Match outcomes</div>
+    <div class="card-body">
+      {% if outcomes.total %}
+      <div class="stack"><span class="seg-m" style="width:{{ outcomes.match_pct }}%"></span><span class="seg-u" style="width:{{ outcomes.unknown_pct }}%"></span><span class="seg-o" style="width:{{ outcomes.other_pct }}%"></span></div>
+      <ul class="legend list-unstyled mb-0 mt-3 small">
+        <li><i class="dot-m"></i>Potential match<b>{{ outcomes.match }}</b></li>
+        <li><i class="dot-u"></i>Unknown face<b>{{ outcomes.unknown }}</b></li>
+        <li><i class="dot-o"></i>Not compared<b>{{ outcomes.other }}</b></li>
+      </ul>
+      <p class="text-muted mt-3 mb-0" style="font-size:.72rem">{{ outcomes.total }} analysed face{{ outcomes.total|pluralize }}. A potential match is a similarity above the threshold, not an identification.</p>
+      {% else %}<div class="text-center text-muted small py-5">Not enough data yet.</div>{% endif %}
+    </div></div></div>
 </div>
 
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-3">
+  <div class="col-lg-4"><div class="card h-100">
+    <div class="card-header">System status</div>
+    <div class="card-body small status-list">
+      <div><i class="s-dot ok"></i><span>MongoDB</span><b>Connected</b></div>
+      <div><i class="s-dot {% if encoder_info.is_fallback %}warn{% else %}ok{% endif %}"></i><span>Embedding model</span><b>{% if encoder_info.is_fallback %}Fallback (HOG){% else %}SFace{% endif %}</b></div>
+      <div><i class="s-dot ok"></i><span>Face detector</span><b>{{ detector }}</b></div>
+      <div><i class="s-dot {% if yolo_active %}ok{% else %}off{% endif %}"></i><span>YOLO live detection</span><b>{% if yolo_active %}Active{% elif yolo_installed %}Installed{% else %}Not installed{% endif %}</b></div>
+      <div><i class="s-dot {% if refs_ready == total_candidates and total_candidates %}ok{% elif total_candidates %}warn{% else %}off{% endif %}"></i><span>Reference embeddings</span><b>{{ refs_ready }} / {{ total_candidates }}</b></div>
+      {% if encoder_info.is_fallback %}<div class="alert alert-info small mt-3 mb-0">Fallback features are weaker. Run <code>python manage.py download_models</code>.</div>{% endif %}
+    </div></div></div>
+
+  <div class="col-lg-8"><div class="card h-100">
+    <div class="card-header d-flex justify-content-between"><span>Recent searches</span><a href="/history/" class="small fw-normal">View all</a></div>
+    {% if recent_searches %}
+    <div class="table-responsive"><table class="table table-hover mb-0 align-middle">
+      <thead><tr><th>Face</th><th>Search</th><th>Type</th><th>Faces</th><th>Time</th><th>When</th><th></th></tr></thead>
+      <tbody>{% for s in recent_searches %}<tr class="clickable-row" data-href="/history/{{ s.search_id }}/">
+        <td>{% if s.thumb %}<img src="{{ MEDIA_URL }}{{ s.thumb|slashes }}" class="cand-thumb" alt="">{% else %}<span class="cand-thumb d-inline-block bg-light"></span>{% endif %}</td>
+        <td><code>{{ s.search_id }}</code></td><td><span class="badge bg-primary">{{ s.search_type }}</span></td><td>{{ s.face_count|default:0 }}</td>
+        <td>{{ s.pt_display }}</td><td class="text-muted">{{ s.created_at|date:"M d, H:i" }}</td>
+        <td class="text-end"><a class="row-link" href="/history/{{ s.search_id }}/">Open</a></td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<div class="card-body text-center text-muted py-5 small">No searches yet. <a href="/search/sketch/">Run your first one</a>.</div>{% endif %}
+  </div></div>
+</div>
+
+<div class="row g-3 mb-3">
   <div class="col-md-6"><div class="card h-100"><div class="card-header">Search types</div><div class="card-body small">
     {% if type_dist %}{% for k,v in type_dist.items %}<div class="d-flex justify-content-between py-1"><span>{{ k }}</span><b>{{ v }}</b></div>{% endfor %}{% else %}<span class="text-muted">Not enough data.</span>{% endif %}</div></div></div>
   <div class="col-md-6"><div class="card h-100"><div class="card-header">Most frequent rank #1</div><div class="card-body small">
     {% if top_matches %}{% for m in top_matches %}<div class="d-flex justify-content-between py-1"><span>{{ m.name }}</span><b>{{ m.count }}</b></div>{% endfor %}{% else %}<span class="text-muted">Not enough data.</span>{% endif %}</div></div></div>
 </div>
-
-<div class="card mb-3">
-  <div class="card-header d-flex justify-content-between"><span>Recent searches</span><a href="/history/" class="small">View all</a></div>
-  {% if recent_searches %}
-  <div class="table-responsive"><table class="table table-hover mb-0 align-middle">
-    <thead><tr><th>ID</th><th>Type</th><th>Faces</th><th>Time</th><th>Date</th><th>Status</th><th></th></tr></thead>
-    <tbody>{% for s in recent_searches %}<tr>
-      <td><code>{{ s.search_id }}</code></td><td><span class="badge bg-primary">{{ s.search_type }}</span></td><td>{{ s.face_count|default:0 }}</td>
-      <td>{{ s.pt_display }}</td><td class="text-muted">{{ s.created_at|date:"M d, H:i" }}</td>
-      <td><span class="badge {% if s.status == 'completed' %}bg-success{% else %}bg-secondary{% endif %}">{{ s.status }}</span></td>
-      <td class="text-end"><a href="/history/{{ s.search_id }}/">Open</a></td></tr>{% endfor %}</tbody></table></div>
-  {% else %}<div class="card-body text-center text-muted py-5 small">No searches yet. <a href="/search/sketch/">Run your first one</a>.</div>{% endif %}
-</div>
 {% include 'partials/disclaimer.html' %}
 {% endblock %}
-{% block extra_js %}{% load static %}<script src="{% static 'js/dashboard.js' %}"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/dashboard.js' %}"></script>{% endblock %}

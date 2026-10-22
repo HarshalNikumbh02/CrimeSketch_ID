@@ -43,6 +43,12 @@
   });
   window.addEventListener('pageshow', () => document.body.classList.remove('leaving'));
 
+  // clickable table rows: <tr class="clickable-row" data-href="..."> with an <a class="row-link"> inside
+  document.querySelectorAll('tr.clickable-row').forEach(row => row.addEventListener('click', (e) => {
+    if (e.target.closest('a, button')) return;
+    const link = row.querySelector('a.row-link'); if (link) link.click(); else location.href = row.dataset.href;
+  }));
+
   // mobile nav
   const t = document.getElementById('navToggle'), c = document.getElementById('navCollapse');
   if (t && c) t.addEventListener('click', () => c.classList.toggle('open'));
