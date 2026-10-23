@@ -6,11 +6,35 @@
 {% if has_dataset %}
   <p>Dataset found at <code>{{ eval_dir }}</code>. Expected layout: <code>eval_dataset/&lt;candidate_id&gt;/query_image.jpg</code> (query images of the person whose reference is stored under that candidate ID).</p>
   <form method="post" action="/evaluation/run/" class="row g-2">{% csrf_token %}
-    <div class="col-md-6"><input class="form-control" name="eval_name" placeholder="Run name (optional)"></div>
-    <div class="col-md-3"><button class="btn btn-navy">Run Evaluation</button></div></form>
+    <div class="col-md-5"><input class="form-control" name="eval_name" placeholder="Run name (optional)"></div>
+    <div class="col-md-4"><select class="form-select" name="query_kind"><option value="photo">Query images are photographs</option><option value="sketch">Query images are sketches</option></select></div>
+    <div class="col-md-3"><button class="btn btn-navy w-100">Run Evaluation</button></div></form>
 {% else %}
   <div class="alert alert-secondary mb-0">No evaluation dataset configured. Create <code>{{ eval_dir }}</code> with one sub-folder per candidate ID containing query images.</div>
 {% endif %}</div></div>
+{% if latest %}{% with c=latest.calibration %}
+<div class="card mb-3"><div class="card-header">Threshold calibration · {{ latest.name }} <span class="badge bg-secondary ms-1">{{ latest.query_kind|default:"photo" }} queries</span></div>
+<div class="card-body">
+  {% if not c.reliable %}<div class="alert alert-warning small">Based on only {{ c.genuine_n }} genuine and {{ c.impostor_n }} impostor comparisons, so treat these numbers as rough. Aim for 30+ genuine and 100+ impostor pairs (more people, more images each).</div>{% endif %}
+  <div class="row g-4 small">
+    <div class="col-md-5">
+      <div class="fw-semibold mb-2">Score distributions (cosine)</div>
+      <table class="table table-sm mb-0"><tbody>
+        <tr><td class="text-muted">Same person ({{ c.genuine_n }})</td><td>mean {{ c.genuine_mean }} · median {{ c.genuine_median }} · min {{ c.genuine_min }}</td></tr>
+        <tr><td class="text-muted">Different people ({{ c.impostor_n }})</td><td>mean {{ c.impostor_mean }} · p95 {{ c.impostor_p95 }} · max {{ c.impostor_max }}</td></tr>
+      </tbody></table>
+    </div>
+    <div class="col-md-7">
+      <div class="fw-semibold mb-2">Suggested thresholds</div>
+      {% for label, thr, kept, extra in suggestions %}
+      <div class="d-flex align-items-center gap-3 py-2 border-bottom" style="border-color:var(--line)!important">
+        <div class="flex-grow-1"><b>{{ label }}</b> — threshold <b>{{ thr }}</b><div class="text-muted">{{ extra }}{% if kept != None %} · accepts {{ kept }}% of same-person pairs{% endif %}</div></div>
+        <form method="post" action="/evaluation/apply-threshold/">{% csrf_token %}<input type="hidden" name="kind" value="{{ latest.query_kind }}"><input type="hidden" name="value" value="{{ thr }}"><button class="btn btn-outline-secondary btn-sm">Apply as {{ latest.query_kind|default:"photo" }} threshold</button></form>
+      </div>{% endfor %}
+    </div>
+  </div>
+  <p class="text-muted mt-3 mb-0" style="font-size:.75rem">Calibrated on the images in <code>eval_dataset/</code>. A lower threshold accepts more same-person pairs but also more false matches. The numbers describe your data only.</p>
+</div></div>{% endwith %}{% endif %}
 <div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-bold">Evaluation runs (measured on this system)</div>
 <div class="table-responsive"><table class="table mb-0"><thead class="table-light"><tr><th>Name</th><th>Date</th><th>References</th><th>Queries</th><th>Top-1</th><th>Top-5</th><th>Top-10</th><th>Top-50</th><th>Avg time</th></tr></thead>
 <tbody>{% for r in runs %}<tr><td>{{ r.name }}</td><td class="small">{{ r.created_at|date:"Y-m-d H:i" }}</td><td>{{ r.dataset_size }}</td><td>{{ r.query_count }}</td>

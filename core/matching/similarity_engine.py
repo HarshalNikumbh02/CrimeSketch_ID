@@ -98,7 +98,15 @@ def rank_candidates(query_embedding, candidates: List[Dict], metric: str = 'cosi
 DEFAULT_THRESHOLDS = {'sface': 0.363, 'hog-fallback': 0.5}
 
 
-def default_threshold(model_name) -> float:
+# Sketch-vs-photo similarity runs lower than photo-vs-photo with general face models, so sketch searches
+# get their own, lower starting point (~0.8 x the photo value for SFace). UNCALIBRATED: measure it on your
+# own data with Evaluation -> Threshold calibration, then set it under Settings.
+DEFAULT_SKETCH_THRESHOLDS = {'sface': 0.29, 'hog-fallback': 0.40}
+
+
+def default_threshold(model_name, sketch=False) -> float:
+    if sketch:
+        return DEFAULT_SKETCH_THRESHOLDS.get(model_name, 0.4)
     return DEFAULT_THRESHOLDS.get(model_name, 0.5)
 
 

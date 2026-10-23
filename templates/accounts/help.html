@@ -10,6 +10,7 @@
     <h6>What is an embedding?</h6><p class="text-muted">A fixed-length vector that describes a face so that similar faces lie close together.</p>
     <h6>What does the similarity score mean?</h6><p class="text-muted">The cosine similarity between two embeddings, shown as a percentage (negative values are shown as 0%). It is <b>not</b> a probability that two images show the same person.</p>
     <h6>Match threshold</h6><p class="text-muted">Admins set it under Settings. Raising it makes matching stricter (fewer, more confident matches); lowering it finds more candidates but with more false matches.</p>
+    <h6>Sketch threshold</h6><p class="text-muted">Hand-drawn sketches score lower against photographs than photographs do, so <b>Facial sketch</b> searches use their own, lower threshold. The built-in default is an uncalibrated starting point: use <b>Evaluation → Threshold calibration</b> with your own sketch/photo pairs to measure and set a better one. The <b>lead over #2</b> shown on results is another useful signal: a top candidate that stands well clear of the rest is more informative than a high score alone.</p>
     <h6>Getting better results</h6><p class="text-muted mb-0">Use front-facing images with the whole face visible and good contrast. Hand-drawn sketches generally score lower than photographs against photo references, so review the ranked list rather than relying on the top score alone.</p>
   </div></div></div>
 </div>

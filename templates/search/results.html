@@ -29,7 +29,7 @@
         <div class="d-flex gap-3 align-items-center mb-2">
           {% if f.face_image %}<img src="{{ MEDIA_URL }}{{ f.face_image|slashes }}" class="face-thumb" alt="Face">{% endif %}
           <div><h6 class="fw-bold mb-0">Face #{{ forloop.counter }}</h6>
-          {% if f.confidence != None %}<small class="text-muted">Detection confidence: {{ f.confidence|floatformat:2 }}</small>{% endif %}</div>
+          {% if f.confidence != None %}<small class="text-muted">Detection confidence: {{ f.confidence|floatformat:2 }}</small>{% endif %}{% if f.margin != None %}<small class="text-muted"> · lead over #2: +{{ f.margin }} pts</small>{% endif %}</div>
         </div>
         {% if f.match_status == 'unknown' %}<div class="alert alert-secondary py-2 small"><b>Unknown face</b> — no reference reaches the match threshold ({{ f.threshold_pct }}%). Closest candidates are shown for review only.</div>
         {% elif f.match_status == 'match' %}<div class="alert alert-success py-2 small"><b>Potential similarity</b> — the top candidate reaches the match threshold ({{ f.threshold_pct }}%). This is not an identification.</div>{% endif %}

@@ -290,6 +290,12 @@ def compare_view(request, search_id, face_doc_id, candidate_id):
             'current': r['candidate_id'] == candidate_id,
         })
     pos = next((i for i, r in enumerate(ranked) if r['current']), 0)
+    lead = behind = None
+    if ranked and ranked[0]['score'] is not None and ranked[pos]['score'] is not None:
+        if pos == 0 and len(ranked) > 1 and ranked[1]['score'] is not None:
+            lead = round(ranked[0]['score'] - ranked[1]['score'], 1)
+        elif pos > 0:
+            behind = round(ranked[0]['score'] - ranked[pos]['score'], 1)
 
     return render(request, 'search/compare.html', {
         'search': search, 'face': face, 'result': current, 'cand': cand, 'ranked': ranked,
@@ -298,6 +304,6 @@ def compare_view(request, search_id, face_doc_id, candidate_id):
         'position': pos + 1, 'total': len(ranked), 'face_no': (face.get('face_index') or 0) + 1,
         'q_crop': query_crop(search, face), 'q_full': search.get('image_path'),
         'c_crop': candidate_crop(cand), 'c_full': cand.get('reference_image_path') or cand.get('reference_image'),
-        'back': back,
+        'back': back, 'lead': lead, 'behind': behind,
         'threshold_pct': round(face['match_threshold'] * 100, 1) if face.get('match_threshold') is not None else None,
     })

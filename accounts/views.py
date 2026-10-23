@@ -103,16 +103,18 @@ def settings_view(request):
             if metric not in ('cosine', 'euclidean'):
                 metric = 'cosine'
             system_name = request.POST.get('system_name', 'CrimeSketch-ID').strip()[:60] or 'CrimeSketch-ID'
-            raw_thr = request.POST.get('match_threshold', '').strip()
-            match_threshold = None   # blank = automatic (model default)
-            if raw_thr:
-                try:
-                    match_threshold = float(raw_thr)
-                    if not 0.05 <= match_threshold <= 0.95:
-                        raise ValueError
-                except ValueError:
-                    messages.error(request, 'Match threshold must be a number between 0.05 and 0.95 (or blank for automatic).')
-                    return redirect('/settings/')
+            thresholds = {}
+            for field, label in (('match_threshold', 'Match threshold'), ('sketch_threshold', 'Sketch match threshold')):
+                raw_thr = request.POST.get(field, '').strip()
+                thresholds[field] = None   # blank = automatic (model default)
+                if raw_thr:
+                    try:
+                        thresholds[field] = float(raw_thr)
+                        if not 0.05 <= thresholds[field] <= 0.95:
+                            raise ValueError
+                    except ValueError:
+                        messages.error(request, f'{label} must be a number between 0.05 and 0.95 (or blank for automatic).')
+                        return redirect('/settings/')
 
             settings_col.update_one(
                 {'key': 'main'},
@@ -122,7 +124,8 @@ def settings_view(request):
                     'max_webcam_faces': max_faces,
                     'similarity_metric': metric,
                     'system_name': system_name,
-                    'match_threshold': match_threshold,
+                    'match_threshold': thresholds['match_threshold'],
+                    'sketch_threshold': thresholds['sketch_threshold'],
                     'updated_at': get_timestamp(),
                 }},
                 upsert=True
@@ -138,6 +141,7 @@ def settings_view(request):
         'similarity_metric': sys_settings.get('similarity_metric', settings.SIMILARITY_METRIC),
         'system_name': sys_settings.get('system_name', 'CrimeSketch-ID'),
         'match_threshold': sys_settings.get('match_threshold'),
+        'sketch_threshold': sys_settings.get('sketch_threshold'),
     }
     return render(request, 'accounts/settings.html', context)
 

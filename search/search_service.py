@@ -25,6 +25,7 @@ def get_active_settings():
         'max_webcam_faces': sys_set.get('max_webcam_faces', settings.MAX_WEBCAM_FACES),
         'similarity_metric': sys_set.get('similarity_metric', settings.SIMILARITY_METRIC),
         'match_threshold': sys_set.get('match_threshold'),   # None -> model default
+        'sketch_threshold': sys_set.get('sketch_threshold'),  # None -> sketch default
     }
 
 
@@ -137,8 +138,11 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
             # Extract real embedding
             embedding, used_model = extract_embedding_with_model(face_bgr)
             ranked = rank_candidates(embedding, candidates, metric=metric, top_k=top_k, model_name=used_model)
-            thr = app_settings['match_threshold'] if app_settings['match_threshold'] is not None else default_threshold(used_model)
+            is_sketch = (search_type == 'SKETCH')
+            override = app_settings['sketch_threshold'] if is_sketch else app_settings['match_threshold']
+            thr = override if override is not None else default_threshold(used_model, sketch=is_sketch)
             match_status = annotate_matches(ranked, thr)
+            margin = round(ranked[0]['similarity_score'] - ranked[1]['similarity_score'], 2) if len(ranked) > 1 else None
             emb_list = embedding_to_list(embedding)
 
             # Store detected face record
@@ -155,6 +159,7 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
                 'embedding_model': used_model,
                 'match_status': match_status,
                 'match_threshold': thr,
+                'margin': margin,
                 'created_at': get_timestamp(),
             }
             faces_col.insert_one(face_doc)
@@ -180,6 +185,7 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
                 'confidence': face_data.get('confidence'),
                 'match_status': match_status,
                 'threshold': thr,
+                'margin': margin,
                 'threshold_pct': round(thr * 100, 1),
                 'ranked_candidates': ranked,
             })

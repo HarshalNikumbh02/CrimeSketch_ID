@@ -67,6 +67,12 @@ class CompareTests(MongoTestCase):
         self.assertIsNotNone(q)
         self.assertGreater(q.shape[0], 160)                   # padded region, not the 128 px thumbnail
 
+    def test_lead_and_behind_are_shown(self):
+        self.assertContains(self._get('C1'), 'Lead over #2')
+        self.assertContains(self._get('C1'), '+61.4 pts')              # 82.4 - 21.0
+        self.assertContains(self._get('C2'), 'Behind #1')
+        self.assertContains(self._get('C2'), '\u221261.4 pts')
+
     def test_below_threshold_candidate_is_labelled(self):
         r = self._get('C2')
         self.assertContains(r, 'Below threshold')
