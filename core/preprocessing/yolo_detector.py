@@ -8,8 +8,9 @@ Optional backend, used automatically when
 Otherwise the preprocessor falls back to YuNet, then Haar. The model is loaded once per process
 and guarded by a lock because Django's dev server is multi-threaded.
 
-Licence note: Ultralytics YOLO and the akanametov weights are AGPL-3.0. A commercial / closed-source
-deployment needs an Ultralytics enterprise licence (or use the YuNet/Haar detectors instead).
+Licence note: the `ultralytics` package is AGPL-3.0 and the akanametov face weights are GPL-3.0 (copyleft).
+A commercial / closed-source deployment needs an Ultralytics enterprise licence (or use the YuNet/Haar
+detectors instead).
 """
 import importlib.util
 import logging
@@ -33,6 +34,12 @@ def weights_path():
         return DEFAULT_WEIGHTS
     p = Path(raw)
     return p if p.is_absolute() else PROJECT_ROOT / p
+
+
+def status():
+    """Why YOLO is (not) usable - used by the dashboard to say exactly what is missing."""
+    return {'package': importlib.util.find_spec('ultralytics') is not None,
+            'weights': weights_path().is_file(), 'failed': _failed, 'path': str(weights_path())}
 
 
 def is_available():

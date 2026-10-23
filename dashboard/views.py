@@ -23,6 +23,26 @@ LANDING_STEPS = [
 ]
 
 
+def yolo_summary(detector):
+    """(label, dot colour, hint) describing the YOLO state precisely."""
+    st = yolo_detector.status()
+    if detector == 'YOLOv8-face':
+        return 'Active', 'ok', ''
+    if st['failed']:
+        return 'Failed to load', 'warn', (f'YOLO was found but could not run (see the terminal for the error). '
+                                          f'The app is using {detector} instead.')
+    if st['package'] and st['weights']:
+        return 'Installed, not selected', 'off', 'Set FACE_DETECTOR=auto (or yolo) in .env and restart the server to use it.'
+    steps = []
+    if not st['package']:
+        steps.append('pip install -r requirements-yolo.txt')
+    if not st['weights']:
+        steps.append('python manage.py download_models')
+    label = 'Not installed' if not st['package'] and not st['weights'] else (
+        'Package missing' if not st['package'] else 'Weights missing')
+    return label, 'off', 'To enable YOLO run: ' + '  then  '.join(steps) + ' - then restart the server.'
+
+
 def landing_view(request):
     """Public landing page shown before sign-in."""
     return render(request, 'landing.html', {'steps': LANDING_STEPS})
@@ -105,6 +125,7 @@ def dashboard_view(request):
         activity, activity_total = activity_series(search_col)
         encoder = get_encoder_info()
         detector = detector_name()
+        yolo_label, yolo_dot, yolo_hint = yolo_summary(detector)
 
         return render(request, 'dashboard/dashboard.html', {
             'total_candidates': total_candidates, 'refs_ready': refs_ready,
@@ -114,6 +135,7 @@ def dashboard_view(request):
             'outcomes': outcome_summary(faces_col), 'encoder_info': encoder,
             'detector': detector, 'yolo_active': detector == 'YOLOv8-face',
             'yolo_installed': yolo_detector.is_available(),
+            'yolo_label': yolo_label, 'yolo_dot': yolo_dot, 'yolo_hint': yolo_hint,
         })
     except Exception:
         logger.error('Dashboard error', exc_info=True)

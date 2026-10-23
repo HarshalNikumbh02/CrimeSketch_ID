@@ -52,8 +52,9 @@
       <div><i class="s-dot ok"></i><span>MongoDB</span><b>Connected</b></div>
       <div><i class="s-dot {% if encoder_info.is_fallback %}warn{% else %}ok{% endif %}"></i><span>Embedding model</span><b>{% if encoder_info.is_fallback %}Fallback (HOG){% else %}SFace{% endif %}</b></div>
       <div><i class="s-dot ok"></i><span>Face detector</span><b>{{ detector }}</b></div>
-      <div><i class="s-dot {% if yolo_active %}ok{% else %}off{% endif %}"></i><span>YOLO live detection</span><b>{% if yolo_active %}Active{% elif yolo_installed %}Installed{% else %}Not installed{% endif %}</b></div>
+      <div><i class="s-dot {{ yolo_dot }}"></i><span>YOLO live detection</span><b>{{ yolo_label }}</b></div>
       <div><i class="s-dot {% if refs_ready == total_candidates and total_candidates %}ok{% elif total_candidates %}warn{% else %}off{% endif %}"></i><span>Reference embeddings</span><b>{{ refs_ready }} / {{ total_candidates }}</b></div>
+      {% if yolo_hint %}<div class="alert alert-info small mt-3 mb-0">{{ yolo_hint }}</div>{% endif %}
       {% if encoder_info.is_fallback %}<div class="alert alert-info small mt-3 mb-0">Fallback features are weaker. Run <code>python manage.py download_models</code>.</div>{% endif %}
     </div></div></div>
 

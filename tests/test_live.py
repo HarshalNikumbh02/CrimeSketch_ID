@@ -353,3 +353,56 @@ class WordingTests(MongoTestCase):
     def test_accuracy_notice_still_present(self):
         for url in ['/help/', '/search/sketch/', '/search/live/']:
             self.assertContains(self.login('op_t').get(url), 'do not constitute identity verification')
+
+
+class YoloStatusTests(MongoTestCase):
+    """The dashboard must say exactly what is missing for YOLO, and the download URL must be the real one."""
+
+    def _summary(self, detector, **st):
+        from dashboard import views as dv
+        base = {'package': False, 'weights': False, 'failed': False, 'path': 'x'}
+        with mock.patch.object(dv.yolo_detector, 'status', return_value=dict(base, **st)):
+            return dv.yolo_summary(detector)
+
+    def test_both_missing(self):
+        label, dot, hint = self._summary('YuNet')
+        self.assertEqual((label, dot), ('Not installed', 'off'))
+        self.assertIn('pip install -r requirements-yolo.txt', hint)
+        self.assertIn('download_models', hint)
+
+    def test_only_weights_missing(self):
+        label, _, hint = self._summary('YuNet', package=True)
+        self.assertEqual(label, 'Weights missing')
+        self.assertIn('download_models', hint)
+        self.assertNotIn('pip install', hint)
+
+    def test_only_package_missing(self):
+        label, _, hint = self._summary('YuNet', weights=True)
+        self.assertEqual(label, 'Package missing')
+        self.assertIn('pip install -r requirements-yolo.txt', hint)
+        self.assertNotIn('download_models', hint)
+
+    def test_ready_but_not_selected(self):
+        label, _, hint = self._summary('Haar cascade', package=True, weights=True)
+        self.assertEqual(label, 'Installed, not selected')
+        self.assertIn('FACE_DETECTOR', hint)
+
+    def test_failed_to_load(self):
+        label, dot, _ = self._summary('YuNet', package=True, weights=True, failed=True)
+        self.assertEqual((label, dot), ('Failed to load', 'warn'))
+
+    def test_active(self):
+        self.assertEqual(self._summary('YOLOv8-face', package=True, weights=True), ('Active', 'ok', ''))
+
+    def test_dashboard_page_shows_the_hint(self):
+        from dashboard import views as dv
+        with mock.patch.object(dv.yolo_detector, 'status', return_value={'package': False, 'weights': False, 'failed': False, 'path': 'x'}):
+            r = self.login('admin_t').get('/dashboard/')
+        self.assertContains(r, 'Not installed')
+        self.assertContains(r, 'pip install -r requirements-yolo.txt')
+
+    def test_download_url_is_the_real_release_tag(self):
+        from core.management.commands.download_models import MODELS
+        urls = MODELS['yolov8n-face.pt']
+        self.assertTrue(all('/releases/download/1.0.0/yolov8n-face.pt' in u for u in urls))
+        self.assertFalse(any('v0.0.0' in u for u in urls))
