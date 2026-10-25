@@ -1,11 +1,11 @@
 """
 CrimeSketch-ID URL Configuration
 """
-from django.urls import path, include
+from django.urls import path, include, re_path
 from django.views.generic import RedirectView
 from django.templatetags.static import static as static_url
 from django.conf import settings
-from django.conf.urls.static import static
+from core.views import protected_media
 
 urlpatterns = [
     path('favicon.ico', RedirectView.as_view(url=static_url('images/favicon.ico'), permanent=True)),
@@ -17,4 +17,5 @@ urlpatterns = [
     path('history/', include('history.urls')),
     path('analytics/', include('analytics.urls')),
     path('evaluation/', include('evaluation.urls')),
-] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    re_path(r'^' + settings.MEDIA_URL.lstrip('/') + r'(?P<path>.*)$', protected_media, name='media'),
+]

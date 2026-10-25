@@ -16,6 +16,15 @@ DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
 
 
+# HTTPS origins allowed to submit forms, e.g. https://*.trycloudflare.com when sharing through a tunnel.
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
+
+# Behind a tunnel / reverse proxy that terminates HTTPS (cloudflared, ngrok, nginx...): trust X-Forwarded-Proto
+# so Django knows the browser used HTTPS. Only enable when ALL traffic really comes through that proxy.
+if os.environ.get('BEHIND_PROXY', 'False') == 'True':
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+
 def _lan_ips():
     """This machine's own non-loopback IPv4 addresses (so phones on the same Wi-Fi can connect in dev)."""
     import socket
@@ -114,7 +123,7 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT') or (BASE_DIR / 'media'))   # override to keep a demo's files separate
 
 TOP_K_RESULTS = int(os.environ.get('TOP_K_RESULTS', 5))
 MAX_WEBCAM_FACES = int(os.environ.get('MAX_WEBCAM_FACES', 10))
@@ -134,4 +143,3 @@ if not DEBUG:
     X_FRAME_OPTIONS = 'DENY'
     CSRF_COOKIE_SECURE = True
     SESSION_COOKIE_SECURE = True
-    CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o]

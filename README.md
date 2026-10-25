@@ -86,6 +86,14 @@ python manage.py test tests
 ```
 Tests use an in-memory MongoDB (mongomock) so they run without a server. See `docs/testing.md` for what is and is not covered.
 
+## 7b. Client demo (temporary HTTPS link from your laptop)
+Share the app with someone outside your network using a free Cloudflare *quick tunnel*; the client needs nothing installed, and the link is HTTPS so their webcam works. Windows steps:
+1. **Once:** `winget install --id Cloudflare.cloudflared`, then open a NEW terminal. Also `pip install -r requirements.txt` (adds `waitress`, the Windows-friendly server).
+2. **Once:** double-click `scripts\demo_setup.bat`. It creates a *separate* database (`crimesketch_demo`) and media folder (`media_demo`) and asks you to choose the client's password. Your own data is never shared.
+3. **Each demo:** run `scripts\demo_server.bat` in one window and `scripts\demo_tunnel.bat` in another. Send the client the `https://....trycloudflare.com` address it prints, and the password by a different channel. The address changes on every start; closing the tunnel window switches it off.
+4. **Afterwards:** close both windows and run `scripts\demo_cleanup.bat` (it refuses to delete anything not named "demo").
+Give the client `docs\CLIENT_GUIDE.md`. What the demo scripts change: `DEBUG=False` (error pages leak nothing), `BEHIND_PROXY=True`, `ALLOWED_HOSTS` / `CSRF_TRUSTED_ORIGINS` for `*.trycloudflare.com`, YuNet instead of YOLO (licence), and a server listening on `127.0.0.1` only. Uploaded images are now served only to signed-in users (`/media/` requires login). Quick tunnels have no uptime guarantee and are for testing, not production; your laptop must stay on and awake.
+
 ## 8. Troubleshooting
 * *DisallowedHost (opening from a phone/another device)* → run `python manage.py runserver 0.0.0.0:8000` and open `http://<laptop-ip>:8000`. With `DEBUG=True` your LAN IPs are allowed automatically; otherwise add the IP to `ALLOWED_HOSTS` in `.env` and **restart** the server (it does not reload on `.env` changes). Phone cameras need HTTPS.
 * *Unable to connect to MongoDB* → start `mongod` / check `MONGODB_URI` / Atlas IP allow-list.

@@ -5,3 +5,4 @@ opencv-python==4.9.0.80
 numpy==1.26.4
 whitenoise==6.7.0
 gunicorn==22.0.0
+waitress==3.0.0
