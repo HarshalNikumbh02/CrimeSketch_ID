@@ -5,7 +5,7 @@ Login, logout, profile, settings.
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from accounts.mongo_auth import authenticate, get_user_by_id, hash_password
-from accounts.decorators import login_required
+from accounts.decorators import login_required, admin_required
 from core.database import get_collection, ping_database
 from core.utils.helpers import get_timestamp
 from django.conf import settings
@@ -152,3 +152,58 @@ def help_view(request):
 
 def about_view(request):
     return render(request, 'accounts/about.html')
+
+
+# ───────────────────────── User management (admin only) ─────────────────────────
+@admin_required
+def users_view(request):
+    from accounts.mongo_auth import list_users, ROLES, MIN_PASSWORD
+    return render(request, 'accounts/users.html', {
+        'users': list_users(), 'roles': ROLES, 'min_password': MIN_PASSWORD,
+        'me': request.mongo_user['user_id'],
+    })
+
+
+@admin_required
+def user_create(request):
+    from accounts.mongo_auth import create_user
+    if request.method != 'POST':
+        return redirect('/users/')
+    try:
+        user = create_user(
+            username=request.POST.get('username', ''), password=request.POST.get('password', ''),
+            email=request.POST.get('email', ''), role=request.POST.get('role', 'operator'))
+        messages.success(request, f"Account '{user['username']}' ({user['role']}) created. "
+                                  "Give them the password through a private channel.")
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    return redirect('/users/')
+
+
+@admin_required
+def user_toggle(request, user_id):
+    from accounts.mongo_auth import set_user_active, get_user_by_id
+    if request.method != 'POST':
+        return redirect('/users/')
+    target = get_user_by_id(user_id)
+    try:
+        updated = set_user_active(user_id, not (target or {}).get('is_active', True),
+                                  acting_user_id=request.mongo_user['user_id'])
+        messages.success(request, f"Account '{updated['username']}' is now "
+                                  f"{'active' if updated['is_active'] else 'deactivated'}.")
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    return redirect('/users/')
+
+
+@admin_required
+def user_password(request, user_id):
+    from accounts.mongo_auth import set_user_password
+    if request.method != 'POST':
+        return redirect('/users/')
+    try:
+        done = set_user_password(user_id, request.POST.get('password', ''))
+        messages.success(request, f"Password for '{done['username']}' was changed.")
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    return redirect('/users/')

@@ -1,0 +1,36 @@
+# Render Blueprint for CrimeSketch-ID. See README: "Deploy on Render".
+# NOTE: a persistent disk needs a PAID instance. On the free plan uploaded images are lost whenever the
+# service restarts or spins down, so use at least the "starter" plan below.
+services:
+  - type: web
+    name: crimesketch-id
+    runtime: python
+    plan: starter
+    healthCheckPath: /login/
+    buildCommand: pip install -r requirements-server.txt && python manage.py collectstatic --noinput && python manage.py download_models --require --skip-yolo
+    startCommand: bash scripts/render_start.sh
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false            # paste your MongoDB Atlas connection string in the Render dashboard
+      - key: MONGODB_NAME
+        value: crimesketch_id
+      - key: SESSION_BACKEND
+        value: signed_cookies
+      - key: FACE_DETECTOR
+        value: yunet            # YOLO is copyleft-licensed and is not installed on the server
+      - key: MEDIA_ROOT
+        value: /var/data/media  # on the persistent disk below
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false            # first admin account, created on start if it does not exist
+    disk:
+      name: crimesketch-data
+      mountPath: /var/data
+      sizeGB: 1

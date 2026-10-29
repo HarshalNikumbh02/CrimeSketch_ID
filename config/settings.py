@@ -21,7 +21,15 @@ CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS'
 
 # Behind a tunnel / reverse proxy that terminates HTTPS (cloudflared, ngrok, nginx...): trust X-Forwarded-Proto
 # so Django knows the browser used HTTPS. Only enable when ALL traffic really comes through that proxy.
-if os.environ.get('BEHIND_PROXY', 'False') == 'True':
+# Render sets RENDER_EXTERNAL_HOSTNAME (e.g. my-app.onrender.com) and terminates HTTPS in front of the app.
+_render_host = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
+if _render_host:
+    if _render_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_render_host)
+    if 'https://' + _render_host not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append('https://' + _render_host)
+
+if os.environ.get('BEHIND_PROXY', 'False') == 'True' or _render_host:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 
@@ -103,7 +111,12 @@ MONGODB_URI = os.environ.get('MONGODB_URI', 'mongodb://localhost:27017/')
 MONGODB_NAME = os.environ.get('MONGODB_NAME', 'crimesketch_id')
 
 # File-based sessions (no database required)
-SESSION_ENGINE = 'django.contrib.sessions.backends.file'
+# 'file' (default) keeps sessions on local disk. Hosts with an ephemeral disk (Render, Heroku, Vercel...) lose
+# them on every restart, so set SESSION_BACKEND=signed_cookies there (stored, signed, in the browser;
+# the session only holds the user id, and cannot be revoked server-side before it expires).
+SESSION_ENGINE = ('django.contrib.sessions.backends.signed_cookies'
+                  if os.environ.get('SESSION_BACKEND', 'file') == 'signed_cookies'
+                  else 'django.contrib.sessions.backends.file')
 SESSION_FILE_PATH = str(BASE_DIR / 'session_files')
 os.makedirs(SESSION_FILE_PATH, exist_ok=True)
 SESSION_COOKIE_AGE = 86400

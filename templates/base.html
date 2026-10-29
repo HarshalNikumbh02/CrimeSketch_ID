@@ -32,7 +32,7 @@
         <a href="/candidates/" class="{% if '/candidates/' in request.path %}active{% endif %}">Candidates</a>
         <a href="/history/" class="{% if '/history/' in request.path %}active{% endif %}">History</a>
         <a href="/analytics/" class="{% if '/analytics/' in request.path %}active{% endif %}">Analytics</a>
-        {% if current_user.role == 'admin' %}<a href="/evaluation/" class="{% if '/evaluation/' in request.path %}active{% endif %}">Evaluation</a>{% endif %}
+        {% if current_user.role == 'admin' %}<a href="/evaluation/" class="{% if '/evaluation/' in request.path %}active{% endif %}">Evaluation</a><a href="/users/" class="{% if '/users/' in request.path %}active{% endif %}">Users</a>{% endif %}
         <a href="/help/" class="{% if request.path == '/help/' %}active{% endif %}">Help</a>
         <a href="/about/" class="{% if request.path == '/about/' %}active{% endif %}">About</a>
       </nav>

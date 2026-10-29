@@ -3,6 +3,7 @@ CrimeSketch-ID - MongoDB-backed Authentication
 Custom auth system using PyMongo — no Django ORM.
 """
 import hashlib
+import re
 import hmac
 import os
 import logging
@@ -13,6 +14,8 @@ from core.utils.helpers import generate_id, get_timestamp
 logger = logging.getLogger(__name__)
 
 ROLES = ['admin', 'operator']
+MIN_PASSWORD = 8
+USERNAME_RE = re.compile(r'^[A-Za-z0-9._-]{3,32}$')
 
 
 def hash_password(password: str) -> str:
@@ -52,10 +55,18 @@ def authenticate(username: str, password: str):
 
 def create_user(username: str, password: str, email: str = '', role: str = 'operator') -> dict:
     """Create a new user in MongoDB. Returns user dict."""
+    username = (username or '').strip()
+    email = (email or '').strip()
     if role not in ROLES:
         raise ValueError(f"Invalid role: {role}. Choose from {ROLES}")
+    if not USERNAME_RE.match(username):
+        raise ValueError('Username must be 3-32 characters: letters, numbers, dot, dash or underscore.')
+    if len(password or '') < MIN_PASSWORD:
+        raise ValueError(f'Password must be at least {MIN_PASSWORD} characters.')
+    if email and ('@' not in email or len(email) > 254):
+        raise ValueError('Please enter a valid email address or leave it blank.')
     users = get_collection('users')
-    if users.find_one({'username': username}):
+    if users.find_one({'username': {'$regex': '^' + re.escape(username) + '$', '$options': 'i'}}):
         raise ValueError(f"Username '{username}' already exists.")
     user = {
         'user_id': generate_id('USR'),
@@ -94,3 +105,45 @@ def user_count() -> int:
         return get_collection('users').count_documents({})
     except Exception:
         return 0
+
+
+def list_users():
+    """All accounts (never including password hashes), oldest first."""
+    users = list(get_collection('users').find({}, {'password_hash': 0}).sort('created_at', 1))
+    for u in users:
+        u['_id'] = str(u['_id'])
+    return users
+
+
+def count_active_admins() -> int:
+    return get_collection('users').count_documents({'role': 'admin', 'is_active': True})
+
+
+def set_user_active(user_id: str, active: bool, acting_user_id: str = None) -> dict:
+    """Activate / deactivate an account. Refuses to lock the admin out of their own account or
+    to deactivate the last active admin. Returns the updated user (without hash)."""
+    users = get_collection('users')
+    user = users.find_one({'user_id': user_id})
+    if not user:
+        raise ValueError('User not found.')
+    if not active:
+        if acting_user_id and user_id == acting_user_id:
+            raise ValueError('You cannot deactivate your own account.')
+        if user.get('role') == 'admin' and user.get('is_active', True) and count_active_admins() <= 1:
+            raise ValueError('You cannot deactivate the last active admin.')
+    users.update_one({'user_id': user_id}, {'$set': {'is_active': bool(active), 'updated_at': get_timestamp()}})
+    user['is_active'] = bool(active)
+    user.pop('password_hash', None)
+    return user
+
+
+def set_user_password(user_id: str, new_password: str) -> dict:
+    if len(new_password or '') < MIN_PASSWORD:
+        raise ValueError(f'Password must be at least {MIN_PASSWORD} characters.')
+    users = get_collection('users')
+    user = users.find_one({'user_id': user_id})
+    if not user:
+        raise ValueError('User not found.')
+    users.update_one({'user_id': user_id}, {'$set': {'password_hash': hash_password(new_password),
+                                                     'updated_at': get_timestamp()}})
+    return {'user_id': user_id, 'username': user.get('username')}

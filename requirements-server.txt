@@ -1,0 +1,9 @@
+# Linux servers / PaaS (Render, Railway, Docker...). Uses opencv-python-headless: the regular
+# opencv-python wheel needs the libGL system library, which cloud images do not ship.
+Django==4.2.16
+pymongo==4.6.3
+python-dotenv==1.0.0
+opencv-python-headless==4.9.0.80
+numpy==1.26.4
+whitenoise==6.7.0
+gunicorn==22.0.0

@@ -13,7 +13,8 @@ class MongoAuthMiddleware:
         user_id = request.session.get('user_id')
         if user_id:
             user = get_user_by_id(user_id)
-            request.mongo_user = user
+            # a deactivated (or deleted) account loses access immediately, even with a valid session cookie
+            request.mongo_user = user if user and user.get('is_active', True) else None
         else:
             request.mongo_user = None
         response = self.get_response(request)
