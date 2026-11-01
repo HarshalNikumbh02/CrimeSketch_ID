@@ -37,6 +37,20 @@ def verify_password(password: str, stored_hash: str) -> bool:
         return False
 
 
+def find_user_by_username(username: str, active_only: bool = False):
+    """Exact match first; otherwise a case-insensitive match, but only when it is unambiguous."""
+    username = (username or '').strip()
+    if not username:
+        return None
+    users = get_collection('users')
+    flt = {'is_active': {'$ne': False}} if active_only else {}
+    user = users.find_one(dict(flt, username=username))
+    if user:
+        return user
+    matches = list(users.find(dict(flt, username={'$regex': '^' + re.escape(username) + '$', '$options': 'i'})).limit(2))
+    return matches[0] if len(matches) == 1 else None
+
+
 def authenticate(username: str, password: str):
     """
     Authenticate a user against MongoDB users collection.
@@ -44,8 +58,11 @@ def authenticate(username: str, password: str):
     """
     try:
         users = get_collection('users')
-        user = users.find_one({'username': username, 'is_active': True})
+        user = find_user_by_username(username, active_only=True)
         if user and verify_password(password, user.get('password_hash', '')):
+            if not user.get('user_id'):                      # account created by an older version
+                user['user_id'] = generate_id('USR')
+                users.update_one({'_id': user['_id']}, {'$set': {'user_id': user['user_id']}})
             users.update_one({'_id': user['_id']}, {'$set': {'last_login': get_timestamp()}})
             return user
     except Exception as e:
@@ -66,6 +83,8 @@ def create_user(username: str, password: str, email: str = '', role: str = 'oper
     if email and ('@' not in email or len(email) > 254):
         raise ValueError('Please enter a valid email address or leave it blank.')
     users = get_collection('users')
+    if role == 'admin' and users.count_documents({'role': 'admin'}) >= 1:
+        raise ValueError('Only one admin account is allowed. Create a client (operator) account instead.')
     if users.find_one({'username': {'$regex': '^' + re.escape(username) + '$', '$options': 'i'}}):
         raise ValueError(f"Username '{username}' already exists.")
     user = {
@@ -109,8 +128,12 @@ def user_count() -> int:
 
 def list_users():
     """All accounts (never including password hashes), oldest first."""
-    users = list(get_collection('users').find({}, {'password_hash': 0}).sort('created_at', 1))
+    col = get_collection('users')
+    users = list(col.find({}, {'password_hash': 0}).sort('created_at', 1))
     for u in users:
+        if not u.get('user_id'):                            # legacy account: give it an id so it can be managed
+            u['user_id'] = generate_id('USR')
+            col.update_one({'_id': u['_id']}, {'$set': {'user_id': u['user_id']}})
         u['_id'] = str(u['_id'])
     return users
 
@@ -147,3 +170,38 @@ def set_user_password(user_id: str, new_password: str) -> dict:
     users.update_one({'user_id': user_id}, {'$set': {'password_hash': hash_password(new_password),
                                                      'updated_at': get_timestamp()}})
     return {'user_id': user_id, 'username': user.get('username')}
+
+
+def count_user_searches(username: str) -> int:
+    return get_collection('search_history').count_documents({'user': username})
+
+
+def delete_user(user_id: str, acting_user_id: str, delete_searches: bool = False) -> dict:
+    """
+    Permanently delete an account.
+      delete_searches=True  -> also purge their searches, faces, results and stored images.
+      delete_searches=False -> keep the searches for the admin, relabelled "<name> (deleted)" so a new
+                               account with the same name can never inherit them.
+    Refuses to delete yourself or the last admin.
+    """
+    users = get_collection('users')
+    user = users.find_one({'user_id': user_id})
+    if not user:
+        raise ValueError('User not found.')
+    if user_id == acting_user_id:
+        raise ValueError('You cannot delete your own account.')
+    if user.get('role') == 'admin' and users.count_documents({'role': 'admin'}) <= 1:
+        raise ValueError('You cannot delete the last admin.')
+    username = user['username']
+    history = get_collection('search_history')
+    if delete_searches:
+        from core.utils.purge import purge_searches
+        ids = [s['search_id'] for s in history.find({'user': username}, {'search_id': 1})]
+        purged, kept = purge_searches(ids), 0
+    else:
+        purged = 0
+        kept = history.count_documents({'user': username})
+        history.update_many({'user': username}, {'$set': {'user': f'{username} (deleted)'}})
+    users.delete_one({'user_id': user_id})
+    logger.info("User '%s' deleted (searches purged=%s kept=%s).", username, purged, kept)
+    return {'username': username, 'searches_deleted': purged, 'searches_kept': kept}

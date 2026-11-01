@@ -218,6 +218,7 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
     return {
         'success': True,
         'search_id': search_id,
+        'image_path': image_path,
         'faces': face_results,
         'error': None,
         'processing_time': processing_time,

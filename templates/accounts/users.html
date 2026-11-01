@@ -1,17 +1,17 @@
 {% extends 'base.html' %}
 {% block title %}Users — CrimeSketch-ID{% endblock %}
 {% block content %}
-<div class="mb-4"><h4 class="mb-1">Users</h4><p class="text-muted small mb-0">Create accounts for your team or clients. <b>Operators</b> search and compare (and see only their own history); <b>admins</b> can also manage candidates, settings, evaluation and users.</p></div>
+<div class="mb-4"><h4 class="mb-1">Users</h4><p class="text-muted small mb-0">There is a <b>single admin</b> who can do everything. Create <b>client</b> accounts here: a client can search, compare and add candidates, and sees only their own history.</p></div>
+{% if multiple_admins %}<div class="alert alert-warning small">This system is meant to have <b>one</b> admin, but more than one admin account exists (older accounts). Delete the extra admin accounts below; you cannot create new ones.</div>{% endif %}
 
-<div class="card mb-4"><div class="card-header">Create an account</div><div class="card-body">
+<div class="card mb-4"><div class="card-header">Create a client account</div><div class="card-body">
   <form method="post" action="/users/create/" class="row g-3" autocomplete="off">{% csrf_token %}
     <div class="col-md-3"><label class="form-label">Username</label><input class="form-control" name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._\-]+" placeholder="e.g. client1"></div>
     <div class="col-md-3"><label class="form-label">Email <span class="text-muted">(optional)</span></label><input class="form-control" type="email" name="email"></div>
-    <div class="col-md-2"><label class="form-label">Role</label><select class="form-select" name="role">{% for r in roles %}<option value="{{ r }}" {% if r == 'operator' %}selected{% endif %}>{{ r|title }}</option>{% endfor %}</select></div>
-    <div class="col-md-4"><label class="form-label">Password <span class="text-muted">(min {{ min_password }})</span></label>
+    <div class="col-md-6"><label class="form-label">Password <span class="text-muted">(min {{ min_password }})</span></label>
       <div class="input-group"><input class="form-control" type="text" name="password" id="newPw" required minlength="{{ min_password }}" autocomplete="new-password">
         <button class="btn btn-outline-secondary" type="button" id="genPw">Generate</button></div></div>
-    <div class="col-12"><button class="btn btn-navy">Create account</button>
+    <div class="col-12"><button class="btn btn-navy">Create client account</button>
       <span class="small text-muted ms-2">Share the password through a private channel; it is stored only as a salted hash and cannot be shown again.</span></div>
   </form></div></div>
 
@@ -20,7 +20,7 @@
   <thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Created</th><th>Last sign-in</th><th class="text-end">Actions</th></tr></thead>
   <tbody>{% for u in users %}<tr>
     <td><b>{{ u.username }}</b>{% if u.user_id == me %} <span class="badge bg-secondary">you</span>{% endif %}<div class="text-muted small">{{ u.email|default:"" }}</div></td>
-    <td><span class="badge {% if u.role == 'admin' %}bg-navy{% else %}bg-primary{% endif %}">{{ u.role }}</span></td>
+    <td><span class="badge {% if u.role == 'admin' %}bg-navy{% else %}bg-primary{% endif %}">{% if u.role == 'admin' %}admin{% else %}client{% endif %}</span></td>
     <td><span class="badge {% if u.is_active != False %}bg-success{% else %}bg-secondary{% endif %}">{% if u.is_active != False %}active{% else %}deactivated{% endif %}</span></td>
     <td class="small text-muted">{{ u.created_at|date:"Y-m-d" }}</td>
     <td class="small text-muted">{% if u.last_login %}{{ u.last_login|date:"Y-m-d H:i" }}{% else %}never{% endif %}</td>
@@ -32,6 +32,7 @@
       {% if u.user_id != me %}
       <form method="post" action="/users/{{ u.user_id }}/toggle/" class="d-inline">{% csrf_token %}
         <button class="btn btn-sm {% if u.is_active != False %}btn-outline-danger{% else %}btn-outline-primary{% endif %}">{% if u.is_active != False %}Deactivate{% else %}Activate{% endif %}</button></form>
+      <a class="btn btn-outline-danger btn-sm" href="/users/{{ u.user_id }}/delete/">Delete</a>
       {% endif %}
     </td></tr>{% endfor %}</tbody></table></div></div>
 <p class="small text-muted mt-3">Deactivated accounts cannot sign in, and any session they already have stops working immediately. Their past searches stay in History.</p>

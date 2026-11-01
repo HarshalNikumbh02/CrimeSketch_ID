@@ -46,27 +46,10 @@ def sketch_search_view(request):
             original_filename=original_filename,
         )
 
-        # Save the uploaded image for display
-        from io import BytesIO
-        from django.core.files.uploadedfile import InMemoryUploadedFile
-        img_rel_path = None
-        try:
-            from django.conf import settings
-            import os, uuid
-            fname = f"{uuid.uuid4().hex}.jpg"
-            rel = f"searches/{fname}"
-            abs_p = os.path.join(settings.MEDIA_ROOT, rel)
-            os.makedirs(os.path.dirname(abs_p), exist_ok=True)
-            with open(abs_p, 'wb') as f:
-                f.write(img_data)
-            img_rel_path = rel
-        except Exception:
-            pass
-
         return render(request, 'search/results.html', {
             'result': result,
             'search_type': search_type,
-            'uploaded_image': img_rel_path,
+            'uploaded_image': result.get('image_path'),     # the stored original (one copy only)
         })
 
     return render(request, 'search/sketch.html')

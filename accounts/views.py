@@ -158,9 +158,10 @@ def about_view(request):
 @admin_required
 def users_view(request):
     from accounts.mongo_auth import list_users, ROLES, MIN_PASSWORD
+    users = list_users()
     return render(request, 'accounts/users.html', {
-        'users': list_users(), 'roles': ROLES, 'min_password': MIN_PASSWORD,
-        'me': request.mongo_user['user_id'],
+        'users': users, 'min_password': MIN_PASSWORD, 'me': request.mongo_user['user_id'],
+        'multiple_admins': sum(1 for u in users if u.get('role') == 'admin') > 1,
     })
 
 
@@ -172,8 +173,8 @@ def user_create(request):
     try:
         user = create_user(
             username=request.POST.get('username', ''), password=request.POST.get('password', ''),
-            email=request.POST.get('email', ''), role=request.POST.get('role', 'operator'))
-        messages.success(request, f"Account '{user['username']}' ({user['role']}) created. "
+            email=request.POST.get('email', ''), role='operator')      # the UI only creates clients; one admin only
+        messages.success(request, f"Client account '{user['username']}' created. "
                                   "Give them the password through a private channel.")
     except ValueError as exc:
         messages.error(request, str(exc))
@@ -207,3 +208,26 @@ def user_password(request, user_id):
     except ValueError as exc:
         messages.error(request, str(exc))
     return redirect('/users/')
+
+
+@admin_required
+def user_delete(request, user_id):
+    """GET: confirmation page. POST: permanently delete the account (optionally with their searches)."""
+    from accounts.mongo_auth import delete_user, get_user_by_id, count_user_searches
+    me = request.mongo_user['user_id']
+    target = get_collection('users').find_one({'user_id': user_id}, {'password_hash': 0})
+    if not target:
+        messages.error(request, 'User not found.')
+        return redirect('/users/')
+    if request.method == 'POST':
+        try:
+            done = delete_user(user_id, acting_user_id=me, delete_searches=request.POST.get('delete_searches') == 'on')
+            extra = (f" {done['searches_deleted']} search(es) were deleted with it." if done['searches_deleted'] else
+                     (f" {done['searches_kept']} past search(es) were kept for you, marked \"{done['username']} (deleted)\"."
+                      if done['searches_kept'] else ''))
+            messages.success(request, f"Account '{done['username']}' was deleted.{extra}")
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        return redirect('/users/')
+    return render(request, 'accounts/user_delete.html', {
+        'target': target, 'searches': count_user_searches(target['username']), 'is_self': user_id == me})
