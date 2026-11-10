@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from collections import defaultdict
 from django.shortcuts import render
 from accounts.decorators import login_required
+from core import workspace
 from core.database import get_collection
 
 logger = logging.getLogger(__name__)
@@ -19,7 +20,9 @@ def analytics_view(request):
     results_col = get_collection('search_results')
 
     # ── Search type distribution ───────────────────────────────────────────
+    flt = workspace.owner_filter(request)                       # limited to the active workspace
     type_pipeline = [
+        {'$match': flt},
         {'$group': {'_id': '$search_type', 'count': {'$sum': 1}}}
     ]
     type_dist = {doc['_id']: doc['count'] for doc in search_col.aggregate(type_pipeline)}
@@ -27,7 +30,7 @@ def analytics_view(request):
     # ── Searches per day (last 30 days) ───────────────────────────────────
     thirty_ago = datetime.utcnow() - timedelta(days=30)
     daily_pipeline = [
-        {'$match': {'created_at': {'$gte': thirty_ago}}},
+        {'$match': workspace.scope(request, {'created_at': {'$gte': thirty_ago}})},
         {'$group': {
             '_id': {
                 'year': {'$year': '$created_at'},
@@ -49,7 +52,7 @@ def analytics_view(request):
 
     # ── Average processing time ────────────────────────────────────────────
     pt_pipeline = [
-        {'$match': {'processing_time': {'$exists': True, '$ne': None}}},
+        {'$match': workspace.scope(request, {'processing_time': {'$exists': True, '$ne': None}})},
         {'$group': {'_id': None, 'avg': {'$avg': '$processing_time'}, 'total': {'$sum': 1}}}
     ]
     pt_result = list(search_col.aggregate(pt_pipeline))
@@ -57,6 +60,7 @@ def analytics_view(request):
 
     # ── Top matched candidates ─────────────────────────────────────────────
     top_cand_pipeline = [
+        {'$match': flt},
         {'$group': {'_id': '$candidate_id', 'count': {'$sum': 1}}},
         {'$sort': {'count': -1}},
         {'$limit': 10},
@@ -73,13 +77,14 @@ def analytics_view(request):
         })
 
     # ── Summary stats ──────────────────────────────────────────────────────
-    total_searches = search_col.count_documents({})
-    total_candidates = candidates_col.count_documents({'status': 'active'})
+    total_searches = search_col.count_documents(flt)
+    total_candidates = candidates_col.count_documents(workspace.scope(request, {'status': 'active'}))
     today = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    today_searches = search_col.count_documents({'created_at': {'$gte': today}})
+    today_searches = search_col.count_documents(workspace.scope(request, {'created_at': {'$gte': today}}))
 
     # ── Similarity score distribution ──────────────────────────────────────
     score_pipeline = [
+        {'$match': flt},
         {'$bucket': {
             'groupBy': '$similarity_score',
             'boundaries': [0, 20, 40, 60, 70, 80, 90, 100.01],

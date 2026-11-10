@@ -8,7 +8,7 @@ Thank you for testing CrimeSketch-ID. This takes about 20 minutes. You only need
 3. The link is temporary. If it stops working, ask us for a new one.
 
 ## Suggested test steps
-1. **Add reference people.** *Candidates → Add Candidate.* Upload a clear, front-facing photo (JPG, PNG or WEBP, up to 10 MB). Only use images you are authorised to use.
+1. **Add reference people.** Your workspace starts empty and is **private to you**: nobody else can see your reference people, searches or images. *Candidates → Add Candidate*: upload a clear, front-facing photo (JPG, PNG or WEBP, up to 10 MB). You can edit or delete your own people at any time. Only use images you are authorised to use.
 2. **Search with a sketch.** *Sketch Search*, choose **Facial Sketch**, upload a sketch, and click **Analyze Image**.
 3. **Open a comparison.** Click any ranked candidate to see the query next to the reference. Try *Overlay*, *Full image*, and the arrow keys to move between candidates.
 4. **Try the live camera.** *Live Camera → Start camera*, and allow camera access. Faces are detected continuously. Switch **Match references** off to see detection only.
@@ -27,4 +27,4 @@ Thank you for testing CrimeSketch-ID. This takes about 20 minutes. You only need
 - Which features you would want that are missing.
 
 ## Privacy
-Please upload only images you are allowed to use. The test uses a separate database. When testing ends we delete all test data, accounts and uploaded images.
+Please upload only images you are allowed to use. Your data is kept in your own private workspace, separate from other users. When testing ends we delete the whole workspace: reference people, searches and all uploaded images.

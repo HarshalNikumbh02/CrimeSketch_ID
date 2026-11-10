@@ -14,7 +14,7 @@
   <dt class="col-sm-4">Status</dt><dd class="col-sm-8">{{ candidate.status }}</dd>
   <dt class="col-sm-4">Embedding</dt><dd class="col-sm-8">{% if has_embedding %}{{ embedding_dim }}-d ({{ candidate.embedding_model|default:"unknown model" }}){% else %}<span class="text-danger">missing</span>{% endif %}</dd>
   <dt class="col-sm-4">Created</dt><dd class="col-sm-8">{{ candidate.created_at }}</dd></dl>
-  {% if current_user.role == 'admin' %}<form method="post" action="/candidates/{{ candidate.candidate_id }}/regenerate/" class="mt-3">{% csrf_token %}
-    <button class="btn btn-outline-primary btn-sm">Regenerate Embedding</button></form>{% endif %}
+  <form method="post" action="/candidates/{{ candidate.candidate_id }}/regenerate/" class="mt-3">{% csrf_token %}
+    <button class="btn btn-outline-primary btn-sm">Regenerate Embedding</button></form>
 </div></div></div></div>
 {% endblock %}

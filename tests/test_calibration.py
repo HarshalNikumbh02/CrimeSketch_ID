@@ -64,7 +64,7 @@ class SketchThresholdTests(MongoTestCase):
 
     def setUp(self):
         super().setUp()
-        self.db.candidates.insert_one({'candidate_id': 'A', 'name': 'Demo Person 01', 'status': 'active',
+        self.db.candidates.insert_one({'owner_id': self.op_id, 'candidate_id': 'A', 'name': 'Demo Person 01', 'status': 'active',
                                        'embedding': [1.0, 0.0, 0.0], 'embedding_model': 'hog-fallback'})
         self.q45 = [0.45, float(np.sqrt(1 - 0.45 ** 2)), 0.0]          # cosine 0.45 with the candidate
 
@@ -95,7 +95,7 @@ class SketchThresholdTests(MongoTestCase):
         self.assertIsNone(self.db.system_settings.find_one({'key': 'main'})['sketch_threshold'])
 
     def test_margin_is_stored_and_shown(self):
-        self.db.candidates.insert_one({'candidate_id': 'B', 'name': 'Demo Person 02', 'status': 'active',
+        self.db.candidates.insert_one({'owner_id': self.op_id, 'candidate_id': 'B', 'name': 'Demo Person 02', 'status': 'active',
                                        'embedding': [0.0, 1.0, 0.0], 'embedding_model': 'hog-fallback'})
         d = self._search('SKETCH', [1.0, 0.05, 0.0])
         face = self.db.detected_faces.find_one({'search_id': d['search_id']})

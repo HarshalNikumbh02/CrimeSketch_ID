@@ -22,6 +22,6 @@
     <td><span class="badge {% if c.status == 'active' %}bg-success{% else %}bg-secondary{% endif %}">{{ c.status }}</span></td>
     <td><a class="btn btn-outline-primary btn-sm" href="/candidates/{{ c.candidate_id }}/">View</a>
         <a class="btn btn-outline-secondary btn-sm" href="/candidates/{{ c.candidate_id }}/edit/">Edit</a>
-        {% if current_user.role == 'admin' %}<a class="btn btn-outline-danger btn-sm" href="/candidates/{{ c.candidate_id }}/delete/">Delete</a>{% endif %}</td>
+        <a class="btn btn-outline-danger btn-sm" href="/candidates/{{ c.candidate_id }}/delete/">Delete</a></td>
   </tr>{% empty %}<tr><td colspan="7" class="text-center text-muted py-4">No candidates yet.</td></tr>{% endfor %}</tbody></table></div></div>
 {% endblock %}

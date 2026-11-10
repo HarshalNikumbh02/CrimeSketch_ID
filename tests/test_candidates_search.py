@@ -71,8 +71,8 @@ class CandidateTests(MongoTestCase):
 class SearchTests(MongoTestCase):
     def _seed(self):
         self.db.candidates.insert_many([
-            {'candidate_id': 'A', 'name': 'Demo Person 01', 'status': 'active', 'embedding': [1.0, 0.0, 0.0], 'embedding_model': 'hog-fallback'},
-            {'candidate_id': 'B', 'name': 'Demo Person 02', 'status': 'active', 'embedding': [0.0, 1.0, 0.0], 'embedding_model': 'hog-fallback'},
+            {'owner_id': self.op_id, 'candidate_id': 'A', 'name': 'Demo Person 01', 'status': 'active', 'embedding': [1.0, 0.0, 0.0], 'embedding_model': 'hog-fallback'},
+            {'owner_id': self.op_id, 'candidate_id': 'B', 'name': 'Demo Person 02', 'status': 'active', 'embedding': [0.0, 1.0, 0.0], 'embedding_model': 'hog-fallback'},
         ])
 
     def test_api_requires_login(self):

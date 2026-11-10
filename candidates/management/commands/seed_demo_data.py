@@ -30,6 +30,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument('--dir', default=str(Path(settings.BASE_DIR) / 'demo_images'))
+        parser.add_argument('--owner', default=None, help='Username whose workspace receives the demo candidates (default: the admin).')
         parser.add_argument('--clear', action='store_true', help='Remove previously seeded demo candidates first.')
 
     def handle(self, *args, **opts):
@@ -38,6 +39,13 @@ class Command(BaseCommand):
                 'Unable to connect to MongoDB. Please verify that MongoDB is running and MONGODB_URI is configured correctly.'))
             return
         ensure_indexes()
+        from accounts import mongo_auth
+        owner = mongo_auth.find_user_by_username(opts['owner']) if opts['owner'] else next(
+            (u for u in mongo_auth.list_users() if u.get('role') == 'admin'), None)
+        if not owner:
+            self.stderr.write(self.style.ERROR('No owner account found. Create the admin first (create_admin) or pass --owner USERNAME.'))
+            return
+        owner_id = owner['user_id']
         folder = Path(opts['dir'])
         images = sorted(p for p in folder.glob('*') if p.suffix.lower() in EXTS) if folder.is_dir() else []
         if not images:
@@ -66,11 +74,12 @@ class Command(BaseCommand):
             except EmbeddingModelUnavailable as exc:
                 self.stderr.write(self.style.ERROR(str(exc)))
                 return
-            rel = os.path.join('candidates', f'demo_{generate_id()}{img_path.suffix.lower()}')
-            os.makedirs(os.path.join(settings.MEDIA_ROOT, 'candidates'), exist_ok=True)
+            rel = f'candidates/{owner_id}/demo_{generate_id()}{img_path.suffix.lower()}'
+            os.makedirs(os.path.dirname(os.path.join(settings.MEDIA_ROOT, rel)), exist_ok=True)
             shutil.copyfile(img_path, os.path.join(settings.MEDIA_ROOT, rel))
-            face_path = save_face_image(face['face_bgr'], subfolder='candidates', prefix='cand')
+            face_path = save_face_image(face['face_bgr'], subfolder=f'candidates/{owner_id}', prefix='cand')
             col.insert_one({
+                'owner_id': owner_id,
                 'candidate_id': generate_id('CAND'), 'name': name, 'age': '', 'gender': '',
                 'description': f'Demo reference person imported from {img_path.name}.',
                 'notes': DEMO_NOTE, 'reference_image': rel, 'reference_image_path': rel,

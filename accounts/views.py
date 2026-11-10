@@ -157,8 +157,10 @@ def about_view(request):
 # ───────────────────────── User management (admin only) ─────────────────────────
 @admin_required
 def users_view(request):
-    from accounts.mongo_auth import list_users, ROLES, MIN_PASSWORD
+    from accounts.mongo_auth import list_users, MIN_PASSWORD, count_workspace
     users = list_users()
+    for u in users:
+        u['workspace'] = count_workspace(u['user_id'])
     return render(request, 'accounts/users.html', {
         'users': users, 'min_password': MIN_PASSWORD, 'me': request.mongo_user['user_id'],
         'multiple_admins': sum(1 for u in users if u.get('role') == 'admin') > 1,
@@ -212,8 +214,8 @@ def user_password(request, user_id):
 
 @admin_required
 def user_delete(request, user_id):
-    """GET: confirmation page. POST: permanently delete the account (optionally with their searches)."""
-    from accounts.mongo_auth import delete_user, get_user_by_id, count_user_searches
+    """GET: confirmation page. POST: permanently delete the account (and optionally their whole workspace)."""
+    from accounts.mongo_auth import delete_user, count_workspace
     me = request.mongo_user['user_id']
     target = get_collection('users').find_one({'user_id': user_id}, {'password_hash': 0})
     if not target:
@@ -221,13 +223,36 @@ def user_delete(request, user_id):
         return redirect('/users/')
     if request.method == 'POST':
         try:
-            done = delete_user(user_id, acting_user_id=me, delete_searches=request.POST.get('delete_searches') == 'on')
-            extra = (f" {done['searches_deleted']} search(es) were deleted with it." if done['searches_deleted'] else
-                     (f" {done['searches_kept']} past search(es) were kept for you, marked \"{done['username']} (deleted)\"."
-                      if done['searches_kept'] else ''))
+            done = delete_user(user_id, acting_user_id=me, delete_data=request.POST.get('delete_data') == 'on')
+            if done['candidates_deleted'] or done['searches_deleted']:
+                extra = (f" Their workspace was deleted: {done['candidates_deleted']} reference person(s) and "
+                         f"{done['searches_deleted']} search(es).")
+            elif done['candidates_moved'] or done['searches_moved']:
+                extra = (f" Their {done['candidates_moved']} reference person(s) and {done['searches_moved']} search(es) "
+                         "were moved to your workspace.")
+            else:
+                extra = ''
             messages.success(request, f"Account '{done['username']}' was deleted.{extra}")
         except ValueError as exc:
             messages.error(request, str(exc))
         return redirect('/users/')
     return render(request, 'accounts/user_delete.html', {
-        'target': target, 'searches': count_user_searches(target['username']), 'is_self': user_id == me})
+        'target': target, 'counts': count_workspace(user_id), 'is_self': user_id == me})
+
+
+@admin_required
+def workspace_switch(request):
+    """Admin only: work inside a client's workspace (or go back to your own)."""
+    if request.method == 'POST':
+        me = request.mongo_user['user_id']
+        target = request.POST.get('user_id', '')
+        if not target or target == me:
+            request.session.pop('workspace_id', None)
+        elif get_collection('users').find_one({'user_id': target}, {'_id': 1}):
+            request.session['workspace_id'] = target
+        else:
+            messages.error(request, 'That account no longer exists.')
+    nxt = request.POST.get('next', '/dashboard/')
+    if not nxt.startswith('/') or nxt.startswith('//') or '\\' in nxt:      # only local paths
+        nxt = '/dashboard/'
+    return redirect(nxt)

@@ -31,18 +31,18 @@ class CompareTests(MongoTestCase):
         super().setUp()
         shutil.rmtree(os.path.join(MEDIA, 'compare'), ignore_errors=True)       # no cached crops between tests
         self.db.search_history.insert_one({
-            'search_id': 'S1', 'user': 'op_t', 'search_type': 'SKETCH', 'uploaded_image': 'sketch.jpg',
+            'owner_id': self.op_id, 'search_id': 'S1', 'user': 'op_t', 'search_type': 'SKETCH', 'uploaded_image': 'sketch.jpg',
             'image_path': _write('searches/orig_S1.jpg', 400, 500), 'created_at': datetime.utcnow(), 'face_count': 1})
         self.db.detected_faces.insert_one({
-            'face_doc_id': 'F1', 'search_id': 'S1', 'face_index': 0, 'bounding_box': [100, 120, 160, 160],
+            'owner_id': self.op_id, 'face_doc_id': 'F1', 'search_id': 'S1', 'face_index': 0, 'bounding_box': [100, 120, 160, 160],
             'face_image': 'detected_faces\\f1.jpg', 'confidence': 0.91, 'match_threshold': 0.363})
         for i, (cid, name, score, ok) in enumerate([('C1', 'Demo Person 01', 82.4, True), ('C2', 'Demo Person 02', 21.0, False)], 1):
             self.db.candidates.insert_one({
-                'candidate_id': cid, 'name': name, 'age': '30', 'gender': 'Male', 'status': 'active',
+                'owner_id': self.op_id, 'candidate_id': cid, 'name': name, 'age': '30', 'gender': 'Male', 'status': 'active',
                 'reference_image_path': _write(f'candidates/{cid}.jpg'), 'face_image_path': f'candidates/{cid}_face.jpg',
                 'updated_at': datetime.utcnow()})
             self.db.search_results.insert_one({
-                'search_id': 'S1', 'detected_face_id': 'F1', 'candidate_id': cid, 'similarity_score': score,
+                'owner_id': self.op_id, 'search_id': 'S1', 'detected_face_id': 'F1', 'candidate_id': cid, 'similarity_score': score,
                 'distance': round(1 - score / 100, 4), 'rank': i, 'is_match': ok})
         self.url = '/search/compare/S1/F1/'
 
@@ -57,13 +57,13 @@ class CompareTests(MongoTestCase):
         self.assertEqual(r.status_code, 200)
         for text in ['Demo Person 01', 'Query', 'Reference', 'Side by side', 'Overlay', '82.4', '#1 of 2', 'Potential match']:
             self.assertContains(r, text)
-        self.assertContains(r, 'compare/q_F1.jpg')          # generated query face crop
-        self.assertContains(r, 'compare/c_C1_')              # generated candidate face crop
+        self.assertContains(r, f'compare/{self.op_id}/q_F1.jpg')          # generated query face crop (owner folder)
+        self.assertContains(r, f'compare/{self.op_id}/c_C1_')              # generated candidate face crop
         self.assertContains(r, 'searches/orig_S1.jpg')        # full image available for the toggle
 
     def test_crops_are_created_on_disk(self):
         self._get()
-        q = cv2.imread(os.path.join(MEDIA, 'compare', 'q_F1.jpg'))
+        q = cv2.imread(os.path.join(MEDIA, 'compare', self.op_id, 'q_F1.jpg'))
         self.assertIsNotNone(q)
         self.assertGreater(q.shape[0], 160)                   # padded region, not the 128 px thumbnail
 
@@ -92,10 +92,16 @@ class CompareTests(MongoTestCase):
         self.assertContains(r, 'detected_faces/f1.jpg')
 
     def test_access_control(self):
+        from accounts.mongo_auth import create_user
         self.assertEqual(self.client.get(f'{self.url}C1/').status_code, 302)                      # anonymous
-        self.db.search_history.update_one({'search_id': 'S1'}, {'$set': {'user': 'admin_t'}})
-        self.assertEqual(self._get(user='op_t').status_code, 302)                                  # someone else's search
-        self.assertEqual(self._get(user='admin_t').status_code, 200)                               # admin can
+        create_user('other_client', 'password123', role='operator')
+        self.assertEqual(self._get(user='other_client').status_code, 302)                          # a different client
+        self.assertEqual(self._get(user='op_t').status_code, 200)                                  # the owner
+        self.assertEqual(self._get(user='admin_t').status_code, 200)                               # the admin can open any
+
+    def test_a_search_and_candidate_from_different_workspaces_are_never_mixed(self):
+        self.db.candidates.update_one({'candidate_id': 'C1'}, {'$set': {'owner_id': self.admin_id}})
+        self.assertEqual(self._get('C1', user='admin_t').status_code, 302)                          # even for the admin
 
     def test_unknown_ids_redirect_gracefully(self):
         c = self.login('op_t')
@@ -107,7 +113,7 @@ class CompareTests(MongoTestCase):
     def test_results_and_history_link_to_compare(self):
         with mock.patch('search.search_service.preprocess_image_for_search', side_effect=lambda *a, **k: _fake_face_result()), \
              mock.patch('search.search_service.extract_embedding_with_model', return_value=(np.array([1, 0, 0], np.float32), 'hog-fallback')):
-            self.db.candidates.insert_one({'candidate_id': 'C3', 'name': 'Demo Person 03', 'status': 'active',
+            self.db.candidates.insert_one({'owner_id': self.op_id, 'candidate_id': 'C3', 'name': 'Demo Person 03', 'status': 'active',
                                            'embedding': [1.0, 0.0, 0.0], 'embedding_model': 'hog-fallback'})
             f = SimpleUploadedFile('q.jpg', cv2.imencode('.jpg', np.full((200, 200, 3), 99, np.uint8))[1].tobytes())
             r = self.login('op_t').post('/search/sketch/', {'sketch_image': f})

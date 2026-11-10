@@ -39,8 +39,8 @@ class StreamTests(MongoTestCase):
         super().setUp()
         search_service._last_persist.clear()
         self.db.candidates.insert_many([
-            {'candidate_id': 'A', 'name': 'Demo Person 01', 'status': 'active', 'embedding': [1.0, 0.0, 0.0], 'embedding_model': 'hog-fallback'},
-            {'candidate_id': 'B', 'name': 'Demo Person 02', 'status': 'active', 'embedding': [0.0, 1.0, 0.0], 'embedding_model': 'hog-fallback'},
+            {'owner_id': self.op_id, 'candidate_id': 'A', 'name': 'Demo Person 01', 'status': 'active', 'embedding': [1.0, 0.0, 0.0], 'embedding_model': 'hog-fallback'},
+            {'owner_id': self.op_id, 'candidate_id': 'B', 'name': 'Demo Person 02', 'status': 'active', 'embedding': [0.0, 1.0, 0.0], 'embedding_model': 'hog-fallback'},
         ])
         self.patches = [
             mock.patch('search.search_service.preprocess_image_for_search', side_effect=lambda *a, **k: _fake_face_result()),
@@ -213,8 +213,8 @@ class MatchStatusTests(MongoTestCase):
     def setUp(self):
         super().setUp()
         self.db.candidates.insert_many([
-            {'candidate_id': 'A', 'name': 'Demo Person 01', 'status': 'active', 'embedding': [1.0, 0.0, 0.0], 'embedding_model': 'hog-fallback'},
-            {'candidate_id': 'B', 'name': 'Demo Person 02', 'status': 'active', 'embedding': [0.0, 1.0, 0.0], 'embedding_model': 'hog-fallback'},
+            {'owner_id': self.op_id, 'candidate_id': 'A', 'name': 'Demo Person 01', 'status': 'active', 'embedding': [1.0, 0.0, 0.0], 'embedding_model': 'hog-fallback'},
+            {'owner_id': self.op_id, 'candidate_id': 'B', 'name': 'Demo Person 02', 'status': 'active', 'embedding': [0.0, 1.0, 0.0], 'embedding_model': 'hog-fallback'},
         ])
 
     def test_unit_annotate(self):

@@ -226,69 +226,91 @@ MEDIA_DEL = tempfile.mkdtemp()
 
 @override_settings(MEDIA_ROOT=MEDIA_DEL)
 class DeleteUserTests(MongoTestCase):
+    """Deleting a client either purges their whole workspace or hands it to the admin."""
+
     def setUp(self):
         super().setUp()
         shutil.rmtree(MEDIA_DEL, ignore_errors=True)
         os.makedirs(MEDIA_DEL)
         self.admin = self.login('admin_t')
         self.op = self.db.users.find_one({'username': 'op_t'})
+        o, a = self.op_id, self.admin_id
         self.files = {}
-        for name in ('searches/orig_1.jpg', 'detected_faces/face_1.jpg', 'compare/q_FACE1.jpg', 'searches/other_orig.jpg'):
+        for name in (f'searches/{o}/orig_1.jpg', f'detected_faces/{o}/face_1.jpg', f'compare/{o}/q_FACE1.jpg',
+                     f'candidates/{o}/ref.jpg', f'candidates/{o}/ref_face.jpg', f'searches/{a}/admin_orig.jpg'):
             path = os.path.join(MEDIA_DEL, name)
             os.makedirs(os.path.dirname(path), exist_ok=True)
             open(path, 'wb').write(b'x')
             self.files[name] = path
         self.db.search_history.insert_many([
-            {'search_id': 'S1', 'user': 'op_t', 'image_path': 'searches/orig_1.jpg'},
-            {'search_id': 'S2', 'user': 'admin_t', 'image_path': 'searches/other_orig.jpg'}])
+            {'owner_id': o, 'search_id': 'S1', 'user': 'op_t', 'image_path': f'searches/{o}/orig_1.jpg'},
+            {'owner_id': a, 'search_id': 'S2', 'user': 'admin_t', 'image_path': f'searches/{a}/admin_orig.jpg'}])
         self.db.detected_faces.insert_many([
-            {'face_doc_id': 'FACE1', 'search_id': 'S1', 'face_image': 'detected_faces/face_1.jpg'},
-            {'face_doc_id': 'FACE2', 'search_id': 'S2', 'face_image': 'detected_faces/none.jpg'}])
-        self.db.search_results.insert_many([{'search_id': 'S1', 'rank': 1}, {'search_id': 'S2', 'rank': 1}])
+            {'owner_id': o, 'face_doc_id': 'FACE1', 'search_id': 'S1', 'face_image': f'detected_faces/{o}/face_1.jpg'},
+            {'owner_id': a, 'face_doc_id': 'FACE2', 'search_id': 'S2'}])
+        self.db.search_results.insert_many([{'owner_id': o, 'search_id': 'S1', 'rank': 1}, {'owner_id': a, 'search_id': 'S2', 'rank': 1}])
+        self.db.candidates.insert_many([
+            {'owner_id': o, 'candidate_id': 'CAND_OP', 'name': 'Op person', 'reference_image_path': f'candidates/{o}/ref.jpg',
+             'face_image_path': f'candidates/{o}/ref_face.jpg'},
+            {'owner_id': a, 'candidate_id': 'CAND_ADMIN', 'name': 'Admin person'}])
 
-    def test_confirmation_page_shows_counts_and_does_not_delete(self):
+    def _delete(self, **post):
+        return self.admin.post(f"/users/{self.op['user_id']}/delete/", post, follow=True)
+
+    def test_confirmation_page_shows_workspace_counts_and_does_not_delete(self):
         r = self.admin.get(f"/users/{self.op['user_id']}/delete/")
         self.assertContains(r, 'op_t')
-        self.assertContains(r, '<b>1</b> past search')
+        self.assertContains(r, '<b>1</b> reference person')
+        self.assertContains(r, '<b>1</b> search')
         self.assertIsNotNone(self.db.users.find_one({'user_id': self.op['user_id']}))
 
-    def test_delete_keeps_searches_but_relabels_them(self):
-        r = self.admin.post(f"/users/{self.op['user_id']}/delete/", follow=True)
-        self.assertContains(r, 'was deleted')
+    def test_delete_without_purge_hands_the_workspace_to_the_admin(self):
+        r = self._delete()
+        self.assertContains(r, 'moved to your workspace')
         self.assertIsNone(self.db.users.find_one({'username': 'op_t'}))
+        for col in ('candidates', 'search_history', 'detected_faces', 'search_results'):
+            self.assertEqual(self.db[col].count_documents({'owner_id': self.op_id}), 0, col)
+        self.assertEqual(self.db.candidates.find_one({'candidate_id': 'CAND_OP'})['owner_id'], self.admin_id)
         self.assertEqual(self.db.search_history.find_one({'search_id': 'S1'})['user'], 'op_t (deleted)')
-        self.assertTrue(os.path.exists(self.files['searches/orig_1.jpg']))        # nothing purged
+        self.assertTrue(all(os.path.exists(p) for p in self.files.values()))          # nothing purged
 
-    def test_deleted_name_cannot_inherit_old_searches(self):
-        self.admin.post(f"/users/{self.op['user_id']}/delete/")
+    def test_a_new_account_with_the_same_name_inherits_nothing(self):
+        self._delete()
         ma.create_user('op_t', 'password123', role='operator')                      # same name, brand-new account
         c, ok = _login('op_t', 'password123')
         self.assertTrue(ok)
         self.assertNotContains(c.get('/history/'), 'S1')
+        self.assertNotContains(c.get('/candidates/'), 'Op person')
         self.assertEqual(c.get('/history/S1/').status_code, 302)
 
-    def test_delete_with_purge_removes_records_and_files_of_that_user_only(self):
-        self.admin.post(f"/users/{self.op['user_id']}/delete/", {'delete_searches': 'on'}, follow=True)
-        self.assertIsNone(self.db.search_history.find_one({'search_id': 'S1'}))
-        self.assertEqual(self.db.detected_faces.count_documents({'search_id': 'S1'}), 0)
-        self.assertEqual(self.db.search_results.count_documents({'search_id': 'S1'}), 0)
-        for gone in ('searches/orig_1.jpg', 'detected_faces/face_1.jpg', 'compare/q_FACE1.jpg'):
+    def test_delete_with_purge_removes_the_whole_workspace_and_only_that(self):
+        r = self._delete(delete_data='on')
+        self.assertContains(r, 'Their workspace was deleted: 1 reference person(s) and 1 search(es)')
+        for col in ('candidates', 'search_history', 'detected_faces', 'search_results'):
+            self.assertEqual(self.db[col].count_documents({'owner_id': self.op_id}), 0, col)
+        for gone in (f'searches/{self.op_id}/orig_1.jpg', f'detected_faces/{self.op_id}/face_1.jpg',
+                     f'compare/{self.op_id}/q_FACE1.jpg', f'candidates/{self.op_id}/ref.jpg', f'candidates/{self.op_id}/ref_face.jpg'):
             self.assertFalse(os.path.exists(self.files[gone]), gone)
-        self.assertIsNotNone(self.db.search_history.find_one({'search_id': 'S2'}))   # others untouched
-        self.assertTrue(os.path.exists(self.files['searches/other_orig.jpg']))
-        self.assertEqual(self.db.detected_faces.count_documents({'search_id': 'S2'}), 1)
+        for folder in ('searches', 'candidates', 'detected_faces', 'compare'):
+            self.assertFalse(os.path.exists(os.path.join(MEDIA_DEL, folder, self.op_id)), folder)   # folders removed too
+        self.assertIsNotNone(self.db.search_history.find_one({'search_id': 'S2'}))                  # admin data untouched
+        self.assertIsNotNone(self.db.candidates.find_one({'candidate_id': 'CAND_ADMIN'}))
+        self.assertTrue(os.path.exists(self.files[f'searches/{self.admin_id}/admin_orig.jpg']))
 
-    def test_purge_never_deletes_files_outside_the_media_folder(self):
+    def test_purge_helpers_never_delete_files_outside_the_media_folder(self):
+        from core.utils.purge import purge_searches, purge_candidates
         outside = os.path.join(os.path.dirname(MEDIA_DEL), 'precious.txt')
         open(outside, 'w').write('keep me')
         self.db.search_history.update_one({'search_id': 'S1'}, {'$set': {'image_path': '../precious.txt'}})
-        self.admin.post(f"/users/{self.op['user_id']}/delete/", {'delete_searches': 'on'})
+        self.db.candidates.update_one({'candidate_id': 'CAND_OP'}, {'$set': {'reference_image_path': '../precious.txt'}})
+        purge_searches(['S1'])
+        purge_candidates(['CAND_OP'])
         self.assertTrue(os.path.exists(outside))
         os.remove(outside)
 
     def test_deleted_users_session_and_login_stop_working(self):
         op = self.login('op_t')
-        self.admin.post(f"/users/{self.op['user_id']}/delete/")
+        self._delete()
         self.assertEqual(op.get('/dashboard/').status_code, 302)
         self.assertFalse(_login('op_t', 'password123')[1])
 

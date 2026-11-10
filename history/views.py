@@ -6,6 +6,7 @@ from django.shortcuts import render, redirect
 from django.contrib import messages
 from accounts.decorators import login_required
 from core.database import get_collection
+from core import workspace
 
 logger = logging.getLogger(__name__)
 
@@ -16,8 +17,6 @@ def history_list(request):
     search_type_f = request.GET.get('search_type', '').strip()
     status_f = request.GET.get('status', '').strip()
     query = {}
-    if request.mongo_user.get('role') != 'admin':
-        query['user'] = request.mongo_user.get('username')
     if search_type_f:
         query['search_type'] = search_type_f
     if status_f:
@@ -31,7 +30,7 @@ def history_list(request):
         except ValueError:
             messages.warning(request, 'Invalid date filter ignored.')
 
-    searches = list(col.find(query).sort('created_at', -1).limit(200))
+    searches = list(col.find(workspace.scope(request, query or None)).sort('created_at', -1).limit(200))
     for s in searches:
         s['_id'] = str(s['_id'])
         pt = s.get('processing_time')
@@ -60,9 +59,8 @@ def history_detail(request, search_id):
         messages.error(request, 'Search record not found.')
         return redirect('history_list')
 
-    # Access control: non-admins can only see their own searches
-    if (request.mongo_user.get('role') != 'admin' and
-            search.get('user') != request.mongo_user.get('username')):
+    # Access control: clients can only open searches of their own workspace
+    if not workspace.can_access(request, search.get('owner_id')):
         messages.error(request, 'Access denied.')
         return redirect('history_list')
 

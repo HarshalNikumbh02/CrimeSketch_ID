@@ -30,6 +30,7 @@ class MongoTestCase(TestCase):
             self.addCleanup(p.stop)
         self.admin = create_user('admin_t', 'password123', 'a@x.io', 'admin')
         self.operator = create_user('op_t', 'password123', 'o@x.io', 'operator')
+        self.admin_id, self.op_id = self.admin['user_id'], self.operator['user_id']
 
     def login(self, username):
         c = Client()

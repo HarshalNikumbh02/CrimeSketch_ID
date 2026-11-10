@@ -172,16 +172,19 @@ def set_user_password(user_id: str, new_password: str) -> dict:
     return {'user_id': user_id, 'username': user.get('username')}
 
 
-def count_user_searches(username: str) -> int:
-    return get_collection('search_history').count_documents({'user': username})
+def count_workspace(owner_id: str) -> dict:
+    """How much data a client owns."""
+    return {'candidates': get_collection('candidates').count_documents({'owner_id': owner_id}),
+            'searches': get_collection('search_history').count_documents({'owner_id': owner_id})}
 
 
-def delete_user(user_id: str, acting_user_id: str, delete_searches: bool = False) -> dict:
+def delete_user(user_id: str, acting_user_id: str, delete_data: bool = False) -> dict:
     """
     Permanently delete an account.
-      delete_searches=True  -> also purge their searches, faces, results and stored images.
-      delete_searches=False -> keep the searches for the admin, relabelled "<name> (deleted)" so a new
-                               account with the same name can never inherit them.
+      delete_data=True  -> also permanently delete their whole workspace: reference people, searches,
+                           detected faces, ranked results and every stored image.
+      delete_data=False -> hand their workspace over to the acting admin (their searches are relabelled
+                           "<name> (deleted)", so a new account with the same name can never inherit them).
     Refuses to delete yourself or the last admin.
     """
     users = get_collection('users')
@@ -192,16 +195,18 @@ def delete_user(user_id: str, acting_user_id: str, delete_searches: bool = False
         raise ValueError('You cannot delete your own account.')
     if user.get('role') == 'admin' and users.count_documents({'role': 'admin'}) <= 1:
         raise ValueError('You cannot delete the last admin.')
+    if not delete_data and not acting_user_id:
+        raise ValueError('Their data can only be handed over to an acting admin.')
     username = user['username']
-    history = get_collection('search_history')
-    if delete_searches:
-        from core.utils.purge import purge_searches
-        ids = [s['search_id'] for s in history.find({'user': username}, {'search_id': 1})]
-        purged, kept = purge_searches(ids), 0
+    if delete_data:
+        from core.utils.purge import purge_workspace
+        gone, moved = purge_workspace(user_id), {'candidates': 0, 'searches': 0}
     else:
-        purged = 0
-        kept = history.count_documents({'user': username})
-        history.update_many({'user': username}, {'$set': {'user': f'{username} (deleted)'}})
+        gone, moved = {'candidates': 0, 'searches': 0}, count_workspace(user_id)
+        for name in ('candidates', 'search_history', 'detected_faces', 'search_results'):
+            get_collection(name).update_many({'owner_id': user_id}, {'$set': {'owner_id': acting_user_id}})
+        get_collection('search_history').update_many({'user': username}, {'$set': {'user': f'{username} (deleted)'}})
     users.delete_one({'user_id': user_id})
-    logger.info("User '%s' deleted (searches purged=%s kept=%s).", username, purged, kept)
-    return {'username': username, 'searches_deleted': purged, 'searches_kept': kept}
+    logger.info("User '%s' deleted (data %s).", username, 'purged' if delete_data else 'handed to admin')
+    return {'username': username, 'candidates_deleted': gone['candidates'], 'searches_deleted': gone['searches'],
+            'candidates_moved': moved['candidates'], 'searches_moved': moved['searches']}

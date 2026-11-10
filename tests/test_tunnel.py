@@ -18,39 +18,55 @@ HOST = 'rivers-catalog-pending.trycloudflare.com'
 
 @override_settings(MEDIA_ROOT=MEDIA)
 class ProtectedMediaTests(MongoTestCase):
+    """Files live under <kind>/<owner_id>/...; a client may open only their own folder."""
+
     def setUp(self):
         super().setUp()
-        os.makedirs(os.path.join(MEDIA, 'candidates'), exist_ok=True)
-        with open(os.path.join(MEDIA, 'candidates', 'face.jpg'), 'wb') as f:
-            f.write(b'\xff\xd8\xff fake-jpeg-bytes')
+        self.mine = f'candidates/{self.op_id}/face.jpg'
+        self.theirs = f'candidates/{self.admin_id}/face.jpg'
+        for rel in (self.mine, self.theirs, 'candidates/legacy_face.jpg'):
+            os.makedirs(os.path.dirname(os.path.join(MEDIA, rel)), exist_ok=True)
+            with open(os.path.join(MEDIA, rel), 'wb') as f:
+                f.write(b'\xff\xd8\xff fake-jpeg-bytes')
         with open(os.path.join(os.path.dirname(MEDIA), 'secret_outside_media.txt'), 'w') as f:
             f.write('top secret')
 
     def test_anonymous_cannot_read_uploaded_images(self):
-        r = Client().get('/media/candidates/face.jpg')
+        r = Client().get('/media/' + self.mine)
         self.assertEqual(r.status_code, 401)
         self.assertNotIn(b'fake-jpeg', r.content)
 
-    def test_signed_in_user_can_read_them(self):
-        r = self.login('op_t').get('/media/candidates/face.jpg')
+    def test_client_can_read_own_files_only(self):
+        c = self.login('op_t')
+        r = c.get('/media/' + self.mine)
         self.assertEqual(r.status_code, 200)
         self.assertIn(b'fake-jpeg-bytes', b''.join(r.streaming_content))
+        self.assertEqual(c.get('/media/' + self.theirs).status_code, 403)             # another workspace
+        self.assertEqual(c.get('/media/candidates/legacy_face.jpg').status_code, 403)  # files with no owner folder
 
-    def test_missing_file_is_404_for_signed_in_user(self):
-        self.assertEqual(self.login('op_t').get('/media/candidates/nope.jpg').status_code, 404)
+    def test_admin_can_read_any_workspace_and_legacy_files(self):
+        c = self.login('admin_t')
+        for rel in (self.mine, self.theirs, 'candidates/legacy_face.jpg'):
+            self.assertEqual(c.get('/media/' + rel).status_code, 200, rel)
+
+    def test_missing_file_is_404_for_the_owner(self):
+        self.assertEqual(self.login('op_t').get(f'/media/candidates/{self.op_id}/nope.jpg').status_code, 404)
 
     def test_path_traversal_is_blocked(self):
         c = self.login('op_t')
-        for p in ['/media/../secret_outside_media.txt', '/media/..%2fsecret_outside_media.txt',
-                  '/media/candidates/../../secret_outside_media.txt', '/media/%2e%2e/secret_outside_media.txt']:
+        for p in [f'/media/candidates/{self.op_id}/../{self.admin_id}/face.jpg',         # sneak into another folder
+                  f'/media/candidates/{self.op_id}/%2e%2e/{self.admin_id}/face.jpg',
+                  '/media/../secret_outside_media.txt', '/media/..%2fsecret_outside_media.txt',
+                  f'/media/candidates/{self.op_id}/../../secret_outside_media.txt',
+                  f'/media//candidates/{self.op_id}/face.jpg']:
             r = c.get(p)
-            self.assertIn(r.status_code, (301, 302, 400, 404), p)
-            if r.status_code == 200:
+            self.assertNotEqual(r.status_code, 200, p)
+            if r.streaming:
                 self.assertNotIn(b'top secret', b''.join(r.streaming_content))
 
     def test_works_with_debug_off(self):
         with override_settings(DEBUG=False):
-            self.assertEqual(self.login('op_t').get('/media/candidates/face.jpg').status_code, 200)
+            self.assertEqual(self.login('op_t').get('/media/' + self.mine).status_code, 200)
 
 
 class TunnelCsrfTests(MongoTestCase):

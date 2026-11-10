@@ -18,11 +18,13 @@ from core.embeddings.face_encoder import extract_embedding_with_model, Embedding
 from core.matching.similarity_engine import embedding_to_list
 
 from search.search_service import invalidate_cache
+from core import workspace
+from core.utils.purge import purge_candidates
 
 logger = logging.getLogger(__name__)
 
 
-def _process_candidate_image(file_obj):
+def _process_candidate_image(file_obj, subfolder='candidates'):
     """
     Process uploaded candidate image: detect face, extract embedding.
     Returns (face_path, embedding_list, model_name, error_str)
@@ -37,7 +39,7 @@ def _process_candidate_image(file_obj):
         face_bgr = face_data['face_bgr']
 
         # Save face crop
-        face_path = save_face_image(face_bgr, subfolder='candidates', prefix='cand')
+        face_path = save_face_image(face_bgr, subfolder=subfolder, prefix='cand')
 
         # Extract real embedding
         embedding, model_name = extract_embedding_with_model(face_bgr)
@@ -68,7 +70,7 @@ def candidate_list(request):
     if status_f:
         query['status'] = status_f
 
-    candidates = list(col.find(query).sort('created_at', -1))
+    candidates = list(col.find(workspace.scope(request, query or None)).sort('created_at', -1))
     for c in candidates:
         c['_id'] = str(c['_id'])
 
@@ -107,11 +109,11 @@ def candidate_add(request):
             return render(request, 'candidates/add.html')
 
         # Save original image
-        img_path = save_uploaded_image(image_file, subfolder='candidates')
+        img_path = save_uploaded_image(image_file, subfolder=f'candidates/{workspace.active_id(request)}')
 
         # Reset file pointer for processing
         image_file.seek(0)
-        face_path, embedding, emb_model, proc_error = _process_candidate_image(image_file)
+        face_path, embedding, emb_model, proc_error = _process_candidate_image(image_file, subfolder=f'candidates/{workspace.active_id(request)}')
 
         if proc_error:
             messages.error(request, f'Face detection failed: {proc_error}')
@@ -119,6 +121,7 @@ def candidate_add(request):
 
         col = get_collection('candidates')
         candidate = {
+            'owner_id': workspace.active_id(request),
             'candidate_id': generate_id('CAND'),
             'name': name,
             'age': age,
@@ -145,7 +148,7 @@ def candidate_add(request):
 @login_required
 def candidate_detail(request, candidate_id):
     col = get_collection('candidates')
-    candidate = col.find_one({'candidate_id': candidate_id})
+    candidate = col.find_one(workspace.scope(request, {'candidate_id': candidate_id}))
     if not candidate:
         messages.error(request, 'Candidate not found.')
         return redirect('candidate_list')
@@ -161,17 +164,13 @@ def candidate_detail(request, candidate_id):
 @login_required
 def candidate_edit(request, candidate_id):
     col = get_collection('candidates')
-    candidate = col.find_one({'candidate_id': candidate_id})
+    candidate = col.find_one(workspace.scope(request, {'candidate_id': candidate_id}))
     if not candidate:
         messages.error(request, 'Candidate not found.')
         return redirect('candidate_list')
     candidate['_id'] = str(candidate['_id'])
 
     if request.method == 'POST':
-        if request.mongo_user.get('role') != 'admin':
-            messages.error(request, 'Only admins can edit candidates.')
-            return redirect('candidate_detail', candidate_id=candidate_id)
-
         update = {
             'name': request.POST.get('name', candidate['name']).strip(),
             'age': request.POST.get('age', candidate.get('age', '')).strip(),
@@ -189,9 +188,9 @@ def candidate_edit(request, candidate_id):
                 messages.error(request, err)
                 return render(request, 'candidates/edit.html', {'candidate': candidate})
 
-            img_path = save_uploaded_image(image_file, subfolder='candidates')
+            img_path = save_uploaded_image(image_file, subfolder=f'candidates/{workspace.active_id(request)}')
             image_file.seek(0)
-            face_path, embedding, emb_model, proc_error = _process_candidate_image(image_file)
+            face_path, embedding, emb_model, proc_error = _process_candidate_image(image_file, subfolder=f'candidates/{workspace.active_id(request)}')
             if proc_error:
                 messages.error(request, f'Face detection failed: {proc_error}')
                 return render(request, 'candidates/edit.html', {'candidate': candidate})
@@ -210,32 +209,33 @@ def candidate_edit(request, candidate_id):
     return render(request, 'candidates/edit.html', {'candidate': candidate})
 
 
-@admin_required
+@login_required
 def candidate_delete(request, candidate_id):
     if request.method == 'POST':
         col = get_collection('candidates')
-        result = col.delete_one({'candidate_id': candidate_id})
+        owned = col.find_one(workspace.scope(request, {'candidate_id': candidate_id}), {'candidate_id': 1})
+        removed = purge_candidates([candidate_id]) if owned else 0      # record + its stored images
         invalidate_cache()
-        if result.deleted_count:
+        if removed:
             messages.success(request, 'Candidate deleted.')
         else:
             messages.error(request, 'Candidate not found.')
         return redirect('candidate_list')
-    candidate = get_collection('candidates').find_one({'candidate_id': candidate_id})
+    candidate = get_collection('candidates').find_one(workspace.scope(request, {'candidate_id': candidate_id}))
     if not candidate:
         return redirect('candidate_list')
     candidate['_id'] = str(candidate['_id'])
     return render(request, 'candidates/delete_confirm.html', {'candidate': candidate})
 
 
-@admin_required
+@login_required
 def regenerate_embedding(request, candidate_id):
     """Regenerate embedding for a candidate (admin only)."""
     if request.method != 'POST':
         return redirect('candidate_detail', candidate_id=candidate_id)
 
     col = get_collection('candidates')
-    candidate = col.find_one({'candidate_id': candidate_id})
+    candidate = col.find_one(workspace.scope(request, {'candidate_id': candidate_id}))
     if not candidate:
         messages.error(request, 'Candidate not found.')
         return redirect('candidate_list')
@@ -263,7 +263,7 @@ def regenerate_embedding(request, candidate_id):
     except EmbeddingModelUnavailable as e:
         messages.error(request, str(e))
         return redirect('candidate_detail', candidate_id=candidate_id)
-    face_path = save_face_image(face_data['face_bgr'], subfolder='candidates', prefix='cand')
+    face_path = save_face_image(face_data['face_bgr'], subfolder=f'candidates/{workspace.active_id(request)}', prefix='cand')
 
     col.update_one(
         {'candidate_id': candidate_id},

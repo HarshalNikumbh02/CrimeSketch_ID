@@ -45,7 +45,7 @@ def _save(img, rel):
 
 def query_crop(search, face):
     """Face crop of the query image (falls back to the stored 128 px crop for older searches)."""
-    rel = f"compare/q_{face.get('face_doc_id')}.jpg"
+    rel = f"compare/{search.get('owner_id') or 'legacy'}/q_{face.get('face_doc_id')}.jpg"
     if os.path.exists(_abs(rel)):
         return rel
     try:
@@ -64,7 +64,7 @@ def candidate_crop(cand):
     """Face crop of a reference candidate's image, cached per candidate version."""
     ts = cand.get('updated_at')
     stamp = int(ts.timestamp()) if hasattr(ts, 'timestamp') else 0
-    rel = f"compare/c_{cand.get('candidate_id')}_{stamp}.jpg"
+    rel = f"compare/{cand.get('owner_id') or 'legacy'}/c_{cand.get('candidate_id')}_{stamp}.jpg"
     if os.path.exists(_abs(rel)):
         return rel
     ref = cand.get('reference_image_path') or cand.get('reference_image')

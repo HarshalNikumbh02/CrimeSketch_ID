@@ -35,7 +35,7 @@
   </div>
   <p class="text-muted mt-3 mb-0" style="font-size:.75rem">Calibrated on the images in <code>eval_dataset/</code>. A lower threshold accepts more same-person pairs but also more false matches. The numbers describe your data only.</p>
 </div></div>{% endwith %}{% endif %}
-<div class="card border-0 shadow-sm mb-3"><div class="card-header bg-white fw-bold">Evaluation runs (measured on this system)</div>
+<div class="card border-0 shadow-sm mb-3"><div class="card-header fw-bold">Evaluation runs (measured on this system)</div>
 <div class="table-responsive"><table class="table mb-0"><thead class="table-light"><tr><th>Name</th><th>Date</th><th>References</th><th>Queries</th><th>Top-1</th><th>Top-5</th><th>Top-10</th><th>Top-50</th><th>Avg time</th></tr></thead>
 <tbody>{% for r in runs %}<tr><td>{{ r.name }}</td><td class="small">{{ r.created_at|date:"Y-m-d H:i" }}</td><td>{{ r.dataset_size }}</td><td>{{ r.query_count }}</td>
 <td>{{ r.top_1_accuracy }}%</td><td>{{ r.top_5_accuracy }}%</td><td>{{ r.top_10_accuracy }}%</td><td>{{ r.top_50_accuracy }}%</td><td>{{ r.average_search_time }}s</td></tr>

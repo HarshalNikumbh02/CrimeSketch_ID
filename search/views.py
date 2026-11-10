@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 from accounts.decorators import login_required
 from core.utils.helpers import validate_image_file, save_uploaded_image
 from search.search_service import run_search
+from core import workspace
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,7 @@ def sketch_search_view(request):
             image_source=img_data,
             search_type=search_type,
             user=request.mongo_user,
+            owner_id=workspace.active_id(request), owner_filter=workspace.owner_filter(request),
             original_filename=original_filename,
         )
 
@@ -82,6 +84,7 @@ def api_analyze_sketch(request):
         image_source=img_data,
         search_type=search_type,
         user=request.mongo_user,
+            owner_id=workspace.active_id(request), owner_filter=workspace.owner_filter(request),
         original_filename=image_file.name,
     )
 
@@ -127,6 +130,7 @@ def api_analyze_webcam(request):
             image_source=img,
             search_type='WEBCAM',
             user=request.mongo_user,
+            owner_id=workspace.active_id(request), owner_filter=workspace.owner_filter(request),
             original_filename='webcam_frame.jpg',
         )
 
@@ -184,6 +188,7 @@ def api_stream_frame(request):
         from search.search_service import analyze_live_frame
         result = analyze_live_frame(
             img, request.mongo_user,
+            owner_id=workspace.active_id(request), owner_filter=workspace.owner_filter(request),
             match=request.POST.get('match', '1') == '1',
             persist=request.POST.get('persist', '0') == '1')
     except Exception:
@@ -196,7 +201,7 @@ def api_stream_frame(request):
 def api_candidates(request):
     """GET /api/candidates/ - candidate list (no embeddings)."""
     from core.database import get_collection
-    docs = get_collection('candidates').find({}, {'embedding': 0})
+    docs = get_collection('candidates').find(workspace.owner_filter(request), {'embedding': 0})
     data = []
     for d in docs:
         d['_id'] = str(d['_id'])
@@ -213,7 +218,7 @@ def api_search_detail(request, search_id):
     search = get_collection('search_history').find_one({'search_id': search_id})
     if not search:
         return JsonResponse({'success': False, 'error': 'Search not found.'}, status=404)
-    if request.mongo_user.get('role') != 'admin' and search.get('user') != request.mongo_user.get('username'):
+    if not workspace.can_access(request, search.get('owner_id')):
         return JsonResponse({'success': False, 'error': 'Access denied.'}, status=403)
     search['_id'] = str(search['_id'])
     search['created_at'] = search['created_at'].isoformat() if search.get('created_at') else None
@@ -242,7 +247,7 @@ def compare_view(request, search_id, face_doc_id, candidate_id):
     if not search:
         messages.error(request, 'Search record not found.')
         return redirect('/history/')
-    if request.mongo_user.get('role') != 'admin' and search.get('user') != request.mongo_user.get('username'):
+    if not workspace.can_access(request, search.get('owner_id')):
         messages.error(request, 'Access denied.')
         return redirect('/history/')
     back = f'/history/{search_id}/'
@@ -251,6 +256,8 @@ def compare_view(request, search_id, face_doc_id, candidate_id):
     results = list(get_collection('search_results').find({'detected_face_id': face_doc_id}).sort('rank', 1))
     current = next((r for r in results if r.get('candidate_id') == candidate_id), None)
     cand = get_collection('candidates').find_one({'candidate_id': candidate_id}, {'embedding': 0})
+    if cand and cand.get('owner_id') != search.get('owner_id'):        # never cross workspaces
+        cand = None
     if not face or not current:
         messages.error(request, 'That comparison is not available.')
         return redirect(back)

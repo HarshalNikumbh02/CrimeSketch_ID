@@ -7,6 +7,7 @@
   <div class="d-flex gap-2"><a href="/search/sketch/" class="btn btn-navy">Sketch search</a><a href="/search/live/" class="btn btn-outline-secondary">Live camera</a></div>
 </div>
 
+{% if not total_candidates and not total_searches %}<div class="card welcome mb-3"><div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3"><div><h6 class="mb-1">Your workspace is empty</h6><p class="text-muted small mb-0">This is your own private space. Start by adding the reference people you want to search against, then run a sketch search or open the live camera.</p></div><a href="/candidates/add/" class="btn btn-navy">Add your first reference person</a></div></div>{% endif %}
 <div class="row g-3 mb-3">
   <div class="col-6 col-lg-3"><div class="card stat"><div class="num" data-count="{{ total_candidates }}">{{ total_candidates }}</div><div class="lbl">Reference candidates</div></div></div>
   <div class="col-6 col-lg-3"><div class="card stat"><div class="num" data-count="{{ total_searches }}">{{ total_searches }}</div><div class="lbl">Total searches</div></div></div>
@@ -64,7 +65,7 @@
     <div class="table-responsive"><table class="table table-hover mb-0 align-middle">
       <thead><tr><th>Face</th><th>Search</th><th>Type</th><th>Faces</th><th>Time</th><th>When</th><th></th></tr></thead>
       <tbody>{% for s in recent_searches %}<tr class="clickable-row" data-href="/history/{{ s.search_id }}/">
-        <td>{% if s.thumb %}<img src="{{ MEDIA_URL }}{{ s.thumb|slashes }}" class="cand-thumb" alt="">{% else %}<span class="cand-thumb d-inline-block bg-light"></span>{% endif %}</td>
+        <td>{% if s.thumb %}<img src="{{ MEDIA_URL }}{{ s.thumb|slashes }}" class="cand-thumb" alt="">{% else %}<span class="cand-thumb thumb-ph"></span>{% endif %}</td>
         <td><code>{{ s.search_id }}</code></td><td><span class="badge bg-primary">{{ s.search_type }}</span></td><td>{{ s.face_count|default:0 }}</td>
         <td>{{ s.pt_display }}</td><td class="text-muted">{{ s.created_at|date:"M d, H:i" }}</td>
         <td class="text-end"><a class="row-link" href="/history/{{ s.search_id }}/">Open</a></td></tr>{% endfor %}</tbody></table></div>

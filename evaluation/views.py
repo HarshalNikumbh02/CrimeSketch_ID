@@ -10,6 +10,7 @@ from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.conf import settings
 from accounts.decorators import admin_required
+from core import workspace
 from core.database import get_collection
 from core.preprocessing.image_preprocessor import preprocess_image_for_search
 from core.embeddings.face_encoder import extract_embedding_with_model
@@ -67,7 +68,7 @@ def run_evaluation(request):
 
     candidates_col = get_collection('candidates')
     all_candidates = list(candidates_col.find(
-        {'status': 'active', 'embedding': {'$exists': True, '$ne': None}},
+        workspace.scope(request, {'status': 'active', 'embedding': {'$exists': True, '$ne': None}}),
         {'candidate_id': 1, 'name': 1, 'embedding': 1, 'embedding_model': 1, 'gender': 1, 'age': 1,
          'description': 1, 'reference_image_path': 1}
     ))
@@ -93,7 +94,7 @@ def run_evaluation(request):
             continue
 
         # Match directory name to a candidate_id
-        matched_cand = candidates_col.find_one({'candidate_id': cand_id_dir})
+        matched_cand = candidates_col.find_one(workspace.scope(request, {'candidate_id': cand_id_dir}))
         if not matched_cand:
             logger.warning(f"Eval: no candidate found for directory '{cand_id_dir}'")
             continue

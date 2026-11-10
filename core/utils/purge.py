@@ -37,8 +37,42 @@ def purge_searches(search_ids):
         _remove_file((search or {}).get('image_path'))
         for f in faces:
             _remove_file(f.get('face_image'))
-            _remove_file(f"compare/q_{f.get('face_doc_id')}.jpg")      # cached comparison crop
+            owner = f.get('owner_id') or (search or {}).get('owner_id') or 'legacy'
+            _remove_file(f"compare/{owner}/q_{f.get('face_doc_id')}.jpg")      # cached comparison crop
         results_col.delete_many({'search_id': sid})
         faces_col.delete_many({'search_id': sid})
         removed += history.delete_one({'search_id': sid}).deleted_count
     return removed
+
+
+def purge_candidates(candidate_ids):
+    """Delete reference candidates with their stored images and cached comparison crops. Returns how many."""
+    col = database.get_collection('candidates')
+    removed = 0
+    for cid in candidate_ids:
+        cand = col.find_one({'candidate_id': cid})
+        if not cand:
+            continue
+        for key in ('reference_image_path', 'reference_image', 'face_image_path'):
+            _remove_file(cand.get(key))
+        crop_dir = os.path.join(os.path.realpath(settings.MEDIA_ROOT), 'compare', str(cand.get('owner_id') or 'legacy'))
+        if os.path.isdir(crop_dir):
+            for name in os.listdir(crop_dir):
+                if name.startswith(f'c_{cid}_'):
+                    _remove_file(f"compare/{cand.get('owner_id') or 'legacy'}/{name}")
+        removed += col.delete_one({'candidate_id': cid}).deleted_count
+    return removed
+
+
+def purge_workspace(owner_id):
+    """Permanently delete EVERYTHING a client owns: candidates, searches, faces, results and all their files."""
+    import shutil
+    counts = {}
+    for name in ('search_results', 'detected_faces', 'search_history', 'candidates'):
+        counts[name] = database.get_collection(name).delete_many({'owner_id': owner_id}).deleted_count
+    root = os.path.realpath(settings.MEDIA_ROOT)
+    for kind in ('candidates', 'searches', 'detected_faces', 'compare'):
+        folder = os.path.realpath(os.path.join(root, kind, str(owner_id)))
+        if folder.startswith(root + os.sep) and os.path.isdir(folder):
+            shutil.rmtree(folder, ignore_errors=True)
+    return {'candidates': counts['candidates'], 'searches': counts['search_history']}

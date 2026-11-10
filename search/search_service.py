@@ -29,14 +29,15 @@ def get_active_settings():
     }
 
 
-def get_all_candidate_embeddings():
+def get_all_candidate_embeddings(owner_filter=None):
     """
     Fetch all active candidates with embeddings from MongoDB.
     Returns list of candidate dicts.
     """
+    base = {'status': 'active', 'embedding': {'$exists': True, '$ne': None, '$not': {'$size': 0}}}
     candidates = list(
         get_collection('candidates').find(
-            {'status': 'active', 'embedding': {'$exists': True, '$ne': None, '$not': {'$size': 0}}},
+            {'$and': [owner_filter, base]} if owner_filter else base,
             {
                 'candidate_id': 1, 'name': 1, 'gender': 1, 'age': 1,
                 'description': 1, 'reference_image_path': 1, 'embedding': 1, 'embedding_model': 1
@@ -46,7 +47,7 @@ def get_all_candidate_embeddings():
     return candidates
 
 
-def run_search(image_source, search_type='IMAGE', user=None, original_filename=''):
+def run_search(image_source, search_type='IMAGE', user=None, original_filename='', owner_id=None, owner_filter=None):
     """
     Full search pipeline.
 
@@ -60,6 +61,9 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
         dict with keys: success, search_id, faces, error, processing_time
     """
     t_start = time.time()
+    owner_id = owner_id or (user or {}).get('user_id')                       # whose workspace this search belongs to
+    owner_filter = owner_filter or ({'owner_id': owner_id} if owner_id else None)
+    odir = owner_id or 'legacy'
     app_settings = get_active_settings()
     max_faces = app_settings['max_webcam_faces'] if search_type == 'WEBCAM' else 10
     top_k = app_settings['top_k']
@@ -89,7 +93,7 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
         }
 
     # ── Step 2: Load candidate reference embeddings ────────────────────────
-    candidates = get_all_candidate_embeddings()
+    candidates = get_all_candidate_embeddings(owner_filter)
     if not candidates:
         return {
             'success': False,
@@ -102,7 +106,7 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
     # ── Step 3: Create search history record ───────────────────────────────
     search_id = generate_id('SRCH')
     try:
-        image_path = save_original_image(prep_result['original'])
+        image_path = save_original_image(prep_result['original'], subfolder=f'searches/{odir}')
     except Exception:
         logger.warning('Could not store the original image for comparison.', exc_info=True)
         image_path = None
@@ -112,6 +116,7 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
         'search_type': search_type,
         'uploaded_image': original_filename,
         'image_path': image_path,
+        **({'owner_id': owner_id} if owner_id else {}),
         'created_at': get_timestamp(),
         'user': user.get('username') if user else 'anonymous',
         'face_count': len(prep_result['faces']),
@@ -132,7 +137,7 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
 
             # Save face crop image
             face_img_path = save_face_image(
-                face_bgr, subfolder='detected_faces', prefix=f'face_{face_idx}'
+                face_bgr, subfolder=f'detected_faces/{odir}', prefix=f'face_{face_idx}'
             )
 
             # Extract real embedding
@@ -148,6 +153,7 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
             # Store detected face record
             face_doc_id = generate_id('FACE')
             face_doc = {
+                **({'owner_id': owner_id} if owner_id else {}),
                 'face_doc_id': face_doc_id,
                 'search_id': search_id,
                 'face_index': face_idx,
@@ -167,6 +173,7 @@ def run_search(image_source, search_type='IMAGE', user=None, original_filename='
             # Store results
             for res in ranked:
                 results_col.insert_one({
+                    **({'owner_id': owner_id} if owner_id else {}),
                     'search_id': search_id,
                     'detected_face_id': face_doc_id,
                     'candidate_id': res['candidate_id'],
@@ -270,7 +277,7 @@ def _live_payload(faces, img, started, matched, searched, persisted=False, searc
     }
 
 
-def analyze_live_frame(img, user=None, match=True, persist=False):
+def analyze_live_frame(img, user=None, match=True, persist=False, owner_id=None, owner_filter=None):
     """
     Analyse one frame of a continuous camera stream.
 
@@ -288,7 +295,7 @@ def analyze_live_frame(img, user=None, match=True, persist=False):
             if due:
                 _last_persist[who] = time.time()
         if due:
-            res = run_search(img, 'WEBCAM', user, 'live_stream.jpg')
+            res = run_search(img, 'WEBCAM', user, 'live_stream.jpg', owner_id=owner_id, owner_filter=owner_filter)
             if res['success']:
                 return _live_payload(
                     [dict(f, detector=f.get('detector')) for f in res['faces']], img, started, True,
@@ -307,7 +314,8 @@ def analyze_live_frame(img, user=None, match=True, persist=False):
             return _live_payload([], img, started, match, 0)
         return {'success': False, 'error': prep.get('error', 'Face detection failed.')}
 
-    candidates = _cached('candidates', get_all_candidate_embeddings) if match else []
+    cache_key = ('candidates', repr(sorted((owner_filter or {}).items(), key=str)))      # one cache entry per workspace
+    candidates = _cached(cache_key, lambda: get_all_candidate_embeddings(owner_filter)) if match else []
     faces_out = []
     try:
         for f in prep['faces']:

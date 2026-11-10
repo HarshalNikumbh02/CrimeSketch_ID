@@ -14,6 +14,6 @@
     {% for st in "active,inactive"|split:"," %}<option {% if candidate.status == st %}selected{% endif %}>{{ st }}</option>{% endfor %}</select></div>
   <div class="col-12"><label class="form-label">Notes</label><textarea class="form-control" name="notes" rows="2">{{ candidate.notes }}</textarea></div>
   <div class="col-12"><button class="btn btn-navy">Save</button> <a class="btn btn-outline-secondary" href="/candidates/{{ candidate.candidate_id }}/">Cancel</a></div>
-</form>{% if current_user.role != 'admin' %}<p class="small text-muted mt-3 mb-0">Only administrators can save edits.</p>{% endif %}
+</form>
 </div></div>
 {% endblock %}

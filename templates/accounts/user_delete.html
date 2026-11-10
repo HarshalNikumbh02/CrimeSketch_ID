@@ -8,11 +8,11 @@
   <a href="/users/" class="btn btn-outline-secondary">Back</a>
   {% else %}
   <p class="small">This permanently removes the sign-in. It cannot be undone. {% if target.role == 'admin' %}<b>This is an admin account.</b>{% endif %}</p>
-  <p class="small text-muted">They have <b>{{ searches }}</b> past search{{ searches|pluralize:"es" }}.</p>
+  <p class="small text-muted">Their workspace holds <b>{{ counts.candidates }}</b> reference person{{ counts.candidates|pluralize:"s" }} and <b>{{ counts.searches }}</b> search{{ counts.searches|pluralize:"es" }}.</p>
   <form method="post">{% csrf_token %}
-    <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="delete_searches" id="ds">
-      <label class="form-check-label small" for="ds">Also permanently delete their searches, detected faces, ranked results and stored images.<br>
-      <span class="text-muted">If unticked, the searches stay visible to you, marked “{{ target.username }} (deleted)”.</span></label></div>
+    <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="delete_data" id="dd">
+      <label class="form-check-label small" for="dd">Also permanently delete their <b>entire workspace</b>: reference people, searches, detected faces, ranked results and all stored images.<br>
+      <span class="text-muted">If unticked, their data is moved to <b>your</b> workspace and their searches are marked “{{ target.username }} (deleted)”.</span></label></div>
     <button class="btn btn-danger">Delete account</button> <a href="/users/" class="btn btn-outline-secondary">Cancel</a>
   </form>{% endif %}
 </div></div></div></div>
