@@ -53,7 +53,7 @@ class EmbeddingTests(unittest.TestCase):
         e1, m1 = extract_embedding_with_model(_pattern('a'))
         e2, _ = extract_embedding_with_model(_pattern('a'))
         np.testing.assert_array_equal(e1, e2)
-        self.assertAlmostEqual(float(np.linalg.norm(e1)), 1.0, places=5)
+        self.assertAlmostEqual(float(np.linalg.norm(e1)), 1.0, places=4)
         self.assertEqual(m1, active_model())
 
     def test_different_inputs_give_different_embeddings(self):

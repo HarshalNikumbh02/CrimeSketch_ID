@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="dark">
+<html lang="en" data-bs-theme="light">
 {% load static %}
 <head>
+  <script>(function(){var t='light';try{t=localStorage.getItem('cs-theme')||'light'}catch(e){}document.documentElement.setAttribute('data-bs-theme',t==='dark'?'dark':'light')})()</script>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CrimeSketch-ID — Facial similarity ranking</title>
   <meta name="description" content="Rank reference faces by similarity to a sketch, photo or live camera.">
@@ -9,7 +10,7 @@
   <link rel="icon" href="{% static 'images/favicon-32.png' %}" type="image/png" sizes="32x32">
   <link rel="icon" href="{% static 'images/favicon.ico' %}" sizes="any">
   <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" content="#f6f7fb">
   <script>document.documentElement.classList.add('js')</script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
@@ -18,11 +19,12 @@
   <link rel="stylesheet" href="{% static 'css/main.css' %}">
 </head>
 <body class="landing">
-<header class="site-nav" style="background:rgba(255,255,255,.85)">
+<header class="site-nav">
   <div class="inner">
     <a class="brand" href="/"><span class="dot"></span>CrimeSketch-ID</a>
     <nav class="nav-links d-none d-md-flex"><a href="#how">How it works</a><a href="#features">Features</a><a href="#honest">Responsible use</a></nav>
-    <div class="ms-auto">
+    <div class="ms-auto d-flex align-items-center gap-2">
+      <button class="theme-toggle" id="themeToggle" type="button" title="Switch light / dark theme" aria-label="Switch theme"><i class="bi bi-moon-stars"></i></button>
       {% if current_user %}<a href="/dashboard/" class="btn btn-navy btn-sm">Open dashboard</a>
       {% else %}<a href="/login/" class="btn btn-navy btn-sm">Sign in</a>{% endif %}
     </div>

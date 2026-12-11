@@ -52,4 +52,15 @@
   // mobile nav
   const t = document.getElementById('navToggle'), c = document.getElementById('navCollapse');
   if (t && c) t.addEventListener('click', () => c.classList.toggle('open'));
+
+  // light / dark theme toggle (choice remembered in this browser only)
+  const tt = document.getElementById('themeToggle');
+  const paint = () => { if (tt) tt.firstElementChild.className = 'bi ' + (document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'bi-sun' : 'bi-moon-stars'); };
+  paint();
+  if (tt) tt.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-bs-theme', next);
+    try { localStorage.setItem('cs-theme', next); } catch (e) {}
+    paint();
+  });
 })();

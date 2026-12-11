@@ -1,14 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="dark">
+<html lang="en" data-bs-theme="light">
 {% load static %}
 <head>
+  <script>(function(){var t='light';try{t=localStorage.getItem('cs-theme')||'light'}catch(e){}document.documentElement.setAttribute('data-bs-theme',t==='dark'?'dark':'light')})()</script>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}CrimeSketch-ID{% endblock %}</title>
   <link rel="icon" href="{% static 'images/favicon.svg' %}" type="image/svg+xml">
   <link rel="icon" href="{% static 'images/favicon-32.png' %}" type="image/png" sizes="32x32">
   <link rel="icon" href="{% static 'images/favicon.ico' %}" sizes="any">
   <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" content="#f6f7fb">
   <script>document.documentElement.classList.add('js')</script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
@@ -16,6 +17,7 @@
   <link rel="stylesheet" href="{% static 'css/main.css' %}">
 </head>
 <body>
+<div style="position:fixed;top:1rem;right:1rem;z-index:60"><button class="theme-toggle" id="themeToggle" type="button" title="Switch light / dark theme" aria-label="Switch theme"><i class="bi bi-moon-stars"></i></button></div>
 <div class="auth-wrap">
   <div>
     <div class="auth-card">

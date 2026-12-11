@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="dark">
+<html lang="en" data-bs-theme="light">
 {% load static %}
 <head>
+  <script>(function(){var t='light';try{t=localStorage.getItem('cs-theme')||'light'}catch(e){}document.documentElement.setAttribute('data-bs-theme',t==='dark'?'dark':'light')})()</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}CrimeSketch-ID{% endblock %}</title>
@@ -9,7 +10,7 @@
   <link rel="icon" href="{% static 'images/favicon-32.png' %}" type="image/png" sizes="32x32">
   <link rel="icon" href="{% static 'images/favicon.ico' %}" sizes="any">
   <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" content="#f6f7fb">
   <script>document.documentElement.classList.add('js')</script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
@@ -37,6 +38,7 @@
         <a href="/about/" class="{% if request.path == '/about/' %}active{% endif %}">About</a>
       </nav>
       <div class="user-chip">
+        <button class="theme-toggle" id="themeToggle" type="button" title="Switch light / dark theme" aria-label="Switch theme"><i class="bi bi-moon-stars"></i></button>
         {% if workspaces %}<form method="post" action="/workspace/switch/" class="ws-switch" title="Workspace">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><i class="bi bi-grid-1x2"></i><select name="user_id" onchange="this.form.submit()" aria-label="Workspace">{% for w in workspaces %}<option value="{{ w.user_id }}" {% if w.user_id == active_workspace_id %}selected{% endif %}>{% if w.user_id == current_user.user_id %}My workspace{% else %}{{ w.username }}{% endif %}</option>{% endfor %}</select></form>{% endif %}
         <a href="/profile/" class="text-decoration-none"><i class="bi bi-person-circle me-1"></i>{{ current_user.username }}</a>
         <span class="role-pill">{{ current_user.role }}</span>

@@ -22,10 +22,10 @@
 {% block extra_js %}{% if has_data %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
-Chart.defaults.color = '#8f8f9b'; Chart.defaults.borderColor = '#26262d'; Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(); Chart.defaults.color = css('--muted'); Chart.defaults.borderColor = css('--line'); Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
 const J = id => JSON.parse(document.getElementById(id).textContent);
 const td = J('d-type');
-new Chart(document.getElementById('typeChart'), {type:'doughnut', data:{labels:Object.keys(td), datasets:[{data:Object.values(td), backgroundColor:['#6c8cff','#34d399','#fbbf24'], borderColor:'#111114', borderWidth:2}]}});
-new Chart(document.getElementById('dailyChart'), {type:'bar', data:{labels:J('d-dl'), datasets:[{label:'Searches', data:J('d-dv'), backgroundColor:'#6c8cff', borderRadius:4}]}, options:{scales:{y:{beginAtZero:true, ticks:{precision:0}}}}});
-new Chart(document.getElementById('scoreChart'), {type:'bar', data:{labels:J('d-sl'), datasets:[{label:'Results', data:J('d-sv'), backgroundColor:'#9db2ff', borderRadius:4}]}, options:{scales:{y:{beginAtZero:true, ticks:{precision:0}}}}});
+new Chart(document.getElementById('typeChart'), {type:'doughnut', data:{labels:Object.keys(td), datasets:[{data:Object.values(td), backgroundColor:[css('--accent'),css('--ok'),css('--warn')], borderColor:css('--card'), borderWidth:2}]}});
+new Chart(document.getElementById('dailyChart'), {type:'bar', data:{labels:J('d-dl'), datasets:[{label:'Searches', data:J('d-dv'), backgroundColor:css('--accent'), borderRadius:4}]}, options:{scales:{y:{beginAtZero:true, ticks:{precision:0}}}}});
+new Chart(document.getElementById('scoreChart'), {type:'bar', data:{labels:J('d-sl'), datasets:[{label:'Results', data:J('d-sv'), backgroundColor:css('--accent-2'), borderRadius:4}]}, options:{scales:{y:{beginAtZero:true, ticks:{precision:0}}}}});
 </script>{% endif %}{% endblock %}
