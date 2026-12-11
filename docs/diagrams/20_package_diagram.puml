@@ -1,0 +1,27 @@
+@startuml
+!include style.iuml
+title Package Diagram
+package config
+package core {
+  package preprocessing
+  package embeddings
+  package matching
+  package utils
+}
+package accounts
+package search
+package candidates
+package history
+package analytics
+package evaluation
+package dashboard
+search --> core
+candidates --> core
+evaluation --> core
+accounts --> core
+history --> core
+analytics --> core
+dashboard --> core
+config --> accounts
+config --> search
+@enduml

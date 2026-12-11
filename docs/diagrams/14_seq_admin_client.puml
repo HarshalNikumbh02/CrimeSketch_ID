@@ -1,0 +1,25 @@
+@startuml
+!include style.iuml
+title Sequence - Admin creates and deletes a client
+actor Admin
+participant "users views" as V
+participant mongo_auth
+participant purge
+database MongoDB as DB
+participant "Media files" as FS
+Admin -> V : POST /users/create/
+V -> mongo_auth : create_user(role=operator)
+mongo_auth -> DB : insert (hashed password)
+V --> Admin : client created
+Admin -> V : POST /users/ID/delete/ (purge or hand over)
+alt purge
+  V -> purge : purge_workspace(owner_id)
+  purge -> DB : delete candidates, searches, faces, results
+  purge -> FS : remove folders
+else hand over
+  V -> DB : set owner_id = admin
+end
+V -> mongo_auth : delete_user
+mongo_auth -> DB : delete user (live sessions invalid)
+V --> Admin : done
+@enduml

@@ -1,0 +1,18 @@
+@startuml
+!include style.iuml
+title Activity - Match classification
+start
+:Top-1 cosine score s, runner-up s2;
+:Pick threshold (sketch or photo);
+if (s >= threshold?) then (yes)
+  if (margin s - s2 sufficient?) then (yes)
+    :MATCH (lead only);
+  else (no)
+    :MATCH, low margin;
+  endif
+else (no)
+  :UNKNOWN face;
+endif
+note right: Score is a lead, never identity probability
+stop
+@enduml

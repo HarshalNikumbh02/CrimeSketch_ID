@@ -1,0 +1,28 @@
+@startuml
+!include style.iuml
+title Activity - Search pipeline
+start
+:Upload sketch / photo;
+if (Valid type and size?) then (no)
+  :Reject with message;
+  stop
+endif
+:Preprocess (decode, enhance);
+:Detect faces;
+if (Face found?) then (no)
+  :Retry with sensitive settings;
+  if (Face found?) then (no)
+    :Status: No face detected;
+    stop
+  endif
+endif
+repeat
+  :Crop face, extract embedding;
+  :Load owner candidates with same embedding_model;
+  :Cosine similarity, rank top-K;
+  :Classify match / unknown;
+repeat while (more faces?)
+:Store history, faces, results;
+:Show ranked candidates;
+stop
+@enduml

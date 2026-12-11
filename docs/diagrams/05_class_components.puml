@@ -1,0 +1,53 @@
+@startuml
+!include style.iuml
+title Class Diagram - core components
+class FaceDetector {
+ +detect(image) : list[Face]
+ -yolo / yunet / haar
+ +sensitive_retry()
+}
+class ImagePreprocessor {
+ +load(path)
+ +enhance(image)
+ +crop_face(image, box)
+}
+class FaceEncoder {
+ +model_name : str
+ +encode(face) : float[]
+ -sface() : 128-d
+ -hog_fallback() : 1764-d
+}
+class SimilarityEngine {
+ +cosine(a, b)
+ +rank(query, candidates, k)
+ +annotate_matches(results, threshold, margin)
+}
+class SearchService {
+ +analyze_sketch(file, owner)
+ +analyze_frame(frame, owner)
+ +save_search(...)
+}
+class Workspace {
+ +active_id(request)
+ +owner_filter(request)
+ +can_access(request, owner_id)
+}
+class MongoAuth {
+ +hash_password()
+ +verify_password()
+ +create_user() / delete_user()
+}
+class Calibration {
+ +genuine_impostor_stats()
+ +suggest_thresholds(FMR 1%, 5%, EER)
+}
+SearchService --> ImagePreprocessor
+SearchService --> FaceDetector
+SearchService --> FaceEncoder
+SearchService --> SimilarityEngine
+SearchService --> Workspace
+ImagePreprocessor --> FaceDetector
+Calibration --> SimilarityEngine
+Calibration --> FaceEncoder
+MongoAuth --> Workspace : purge on delete
+@enduml

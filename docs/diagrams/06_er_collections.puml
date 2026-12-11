@@ -1,0 +1,57 @@
+@startuml
+!include style.iuml
+title ER Diagram - MongoDB collections
+entity users {
+  * user_id : PK
+  --
+  username
+  role
+  is_active
+}
+entity candidates {
+  * candidate_id : PK
+  --
+  owner_id : FK
+  embedding[]
+  embedding_model
+}
+entity search_history {
+  * search_id : PK
+  --
+  owner_id : FK
+  search_type
+  status
+}
+entity detected_faces {
+  * face_doc_id : PK
+  --
+  search_id : FK
+  embedding[]
+  match_status
+}
+entity search_results {
+  search_id : FK
+  detected_face_id : FK
+  candidate_id : FK
+  --
+  similarity_score
+  rank
+}
+entity evaluation_runs {
+  * run_id : PK
+  --
+  metrics
+  calibration
+}
+entity system_settings {
+  * key : PK
+  --
+  thresholds
+}
+users ||--o{ candidates
+users ||--o{ search_history
+search_history ||--o{ detected_faces
+detected_faces ||--o{ search_results
+candidates ||--o{ search_results
+users ||--o{ evaluation_runs
+@enduml

@@ -1,0 +1,15 @@
+@startuml
+!include style.iuml
+title Sequence - Admin workspace switch
+actor Admin
+participant workspace_switch
+participant Session
+participant "any data view" as V
+database MongoDB as DB
+Admin -> workspace_switch : POST /workspace/switch/ (client)
+workspace_switch -> Session : workspace_id = client
+Admin -> V : GET /candidates/
+V -> Session : active_id()
+V -> DB : find {owner_id: client}
+V --> Admin : that client's data
+@enduml

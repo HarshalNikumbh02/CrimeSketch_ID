@@ -1,0 +1,12 @@
+@startuml
+!include style.iuml
+title State - Client account
+[*] --> Active : admin creates
+Active --> Inactive : deactivate
+Inactive --> Active : activate
+Active --> Deleted : delete
+Inactive --> Deleted : delete
+Deleted --> [*]
+note right of Inactive : live sessions end immediately
+note right of Deleted : workspace purged or handed to admin
+@enduml

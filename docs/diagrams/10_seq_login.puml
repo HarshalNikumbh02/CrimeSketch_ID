@@ -1,0 +1,21 @@
+@startuml
+!include style.iuml
+title Sequence - Sign in
+actor User
+participant Browser
+participant "login_view" as V
+participant "mongo_auth" as A
+database MongoDB as DB
+User -> Browser : username + password
+Browser -> V : POST /login/ (CSRF)
+V -> A : authenticate(username, password)
+A -> DB : find user
+A -> A : PBKDF2-SHA256 verify (310k)
+alt valid and is_active
+  A --> V : user
+  V -> V : session[user_id], backfill user_id if legacy
+  V --> Browser : 302 /dashboard/
+else invalid / deactivated
+  V --> Browser : 200 error message
+end
+@enduml

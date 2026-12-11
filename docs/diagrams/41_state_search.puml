@@ -1,0 +1,12 @@
+@startuml
+!include style.iuml
+title State - Search record
+[*] --> Received
+Received --> NoFace : no face detected
+Received --> Processed : faces encoded + ranked
+Processed --> Matched : score >= threshold
+Processed --> Unknown : below threshold
+NoFace --> [*]
+Matched --> [*]
+Unknown --> [*]
+@enduml

@@ -1,0 +1,20 @@
+@startuml
+!include style.iuml
+title Sequence - Live camera (continuous)
+actor Client
+participant "camera.js" as CJ
+participant "api_analyze_webcam" as API
+participant "search_service" as SS
+database MongoDB as DB
+Client -> CJ : open /search/live/, allow camera
+loop every analysis interval (no capture button)
+  CJ -> CJ : grab frame, downscale
+  CJ -> API : POST frame
+  API -> SS : detect up to 10 faces, encode, rank
+  SS -> DB : read owner candidates
+  SS --> API : boxes + status per face
+  API --> CJ : JSON
+  CJ -> CJ : draw boxes: Match / Unknown face
+end
+Client -> CJ : stop
+@enduml

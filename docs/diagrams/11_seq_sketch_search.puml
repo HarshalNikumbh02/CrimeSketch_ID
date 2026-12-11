@@ -1,0 +1,32 @@
+@startuml
+!include style.iuml
+title Sequence - Sketch / photo search
+actor Client
+participant "sketch_search.js" as JS
+participant "api_analyze_sketch" as API
+participant "search_service" as SS
+participant Preprocessor
+participant Detector
+participant Encoder
+participant Similarity
+database MongoDB as DB
+Client -> JS : choose image
+JS -> API : POST /search/api/analyze/sketch/
+API -> SS : analyze(file, owner_id)
+SS -> Preprocessor : validate + enhance
+SS -> Detector : detect faces (YOLO > YuNet > Haar)
+alt no face
+  SS --> API : status "No face detected"
+else faces found
+  loop each face
+    SS -> Encoder : embedding (SFace)
+    SS -> DB : candidates {owner_id, embedding_model}
+    SS -> Similarity : cosine rank top-K
+    Similarity --> SS : scores, match / unknown + margin
+  end
+  SS -> DB : insert search_history, detected_faces, search_results
+  SS --> API : JSON results
+end
+API --> JS : response
+JS --> Client : ranked candidates + Compare link
+@enduml

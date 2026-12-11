@@ -1,0 +1,15 @@
+@startuml
+!include style.iuml
+title Sequence - Evaluation and calibration
+actor Admin
+participant evaluation_view
+participant calibration
+database MongoDB as DB
+Admin -> evaluation_view : POST /evaluation/run/
+evaluation_view -> DB : candidates with embeddings
+evaluation_view -> calibration : leave-one-out genuine / impostor scores
+calibration --> evaluation_view : Top-N accuracy, FMR 1%/5%, EER
+evaluation_view -> DB : insert evaluation_runs
+Admin -> evaluation_view : POST /evaluation/apply-threshold/
+evaluation_view -> DB : system_settings.sketch_threshold
+@enduml

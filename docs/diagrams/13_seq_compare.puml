@@ -1,0 +1,16 @@
+@startuml
+!include style.iuml
+title Sequence - Side-by-side comparison
+actor Client
+participant "compare_view" as V
+participant "workspace" as W
+database MongoDB as DB
+Client -> V : GET /search/compare/SEARCH/FACE/CAND/
+V -> W : can_access(owner)
+V -> DB : search, face, candidate, result
+alt allowed
+  V --> Client : query face | candidate | score, threshold, margin
+else other client's data
+  V --> Client : 404
+end
+@enduml

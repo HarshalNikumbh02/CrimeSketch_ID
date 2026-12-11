@@ -1,0 +1,33 @@
+@startuml
+!include style.iuml
+title Deployment Diagram - local, client demo, Render
+node "Developer laptop (local)" as N1 {
+  [Django runserver / Waitress] as W1
+  database "MongoDB\ncrimesketch_id" as M1
+  folder "media/" as F1
+}
+node "Client demo (laptop)" as N2 {
+  [Waitress\nDEBUG=False, BEHIND_PROXY] as W2
+  database "MongoDB\ncrimesketch_demo" as M2
+  folder "media_demo/" as F2
+  [cloudflared tunnel] as CF
+}
+cloud "Cloudflare edge\n(HTTPS)" as EDGE
+node "Render web service" as N3 {
+  [Gunicorn + WhiteNoise\nsigned-cookie sessions] as W3
+  folder "Persistent disk\nmedia + models" as F3
+}
+cloud "MongoDB Atlas" as ATLAS
+actor "Client browser\n(laptop / phone)" as B
+B --> W1 : http LAN
+W1 --> M1
+W1 --> F1
+B --> EDGE : https
+EDGE --> CF
+CF --> W2 : http 127.0.0.1:8000
+W2 --> M2
+W2 --> F2
+B --> W3 : https
+W3 --> ATLAS
+W3 --> F3
+@enduml

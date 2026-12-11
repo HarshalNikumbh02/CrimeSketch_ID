@@ -1,0 +1,22 @@
+@startuml
+!include style.iuml
+title Activity - Detector fallback chain
+start
+if (YOLOv8-face installed and enabled?) then (yes)
+  :Run YOLO;
+  if (faces?) then (yes)
+    :Return faces;
+    stop
+  endif
+endif
+if (YuNet model present?) then (yes)
+  :Run YuNet;
+  if (faces?) then (yes)
+    :Return faces;
+    stop
+  endif
+endif
+:Run Haar cascade;
+:Return faces (possibly none);
+stop
+@enduml

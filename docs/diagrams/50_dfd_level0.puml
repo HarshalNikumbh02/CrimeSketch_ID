@@ -1,0 +1,15 @@
+@startuml
+!include style.iuml
+title DFD Level 0 - context
+rectangle "CrimeSketch-ID\nprocess 0" as P
+actor Client
+actor Admin
+database "MongoDB" as DB
+folder "Media files" as F
+Client --> P : images, camera frames, candidate data
+P --> Client : ranked leads, history, analytics
+Admin --> P : client management, calibration
+P --> Admin : users, evaluation metrics
+P <--> DB : documents
+P <--> F : images
+@enduml

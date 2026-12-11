@@ -1,0 +1,63 @@
+@startuml
+!include style.iuml
+title System Architecture - layered view
+rectangle "Presentation layer" as P {
+  [Landing / Login] as L
+  [Dashboard, Candidates, History,\nAnalytics, Evaluation, Users] as T
+  [Sketch search + Compare\n(sketch_search.js, compare.js)] as S
+  [Live camera (camera.js)\ncontinuous stream] as CAM
+}
+rectangle "Django application layer" as D {
+  [accounts\n(auth, users, workspace switch)] as ACC
+  [search\n(views, REST API, search_service)] as SRCH
+  [candidates] as CAND
+  [history] as HIS
+  [analytics] as ANA
+  [evaluation + calibration] as EV
+  [dashboard] as DASH
+  [MongoAuthMiddleware\nCSRF, sessions] as MW
+}
+rectangle "Core services" as K {
+  [workspace.py\n(owner scoping)] as WS
+  [image_preprocessor\n(OpenCV)] as PRE
+  [Detector chain\nYOLOv8-face > YuNet > Haar] as DET
+  [face_encoder\nSFace 128-d / HOG fallback] as ENC
+  [similarity_engine\ncosine, ranking, thresholds] as SIM
+  [purge.py, compare.py] as UT
+}
+database "MongoDB\ncrimesketch_id" as DB
+folder "Media storage\n<kind>/<owner_id>/..." as FS
+folder "Model files\n(SFace, YuNet ONNX, YOLO .pt)" as MD
+L --> MW
+T --> MW
+S --> SRCH
+CAM --> SRCH
+MW --> ACC
+MW --> SRCH
+MW --> CAND
+MW --> HIS
+MW --> ANA
+MW --> EV
+MW --> DASH
+SRCH --> PRE
+PRE --> DET
+SRCH --> ENC
+SRCH --> SIM
+CAND --> ENC
+EV --> SIM
+ACC --> UT
+SRCH --> WS
+CAND --> WS
+HIS --> WS
+ANA --> WS
+ACC --> DB
+SRCH --> DB
+CAND --> DB
+HIS --> DB
+ANA --> DB
+EV --> DB
+SRCH --> FS
+CAND --> FS
+DET --> MD
+ENC --> MD
+@enduml

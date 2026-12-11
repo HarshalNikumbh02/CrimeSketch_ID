@@ -1,0 +1,51 @@
+@startuml
+!include style.iuml
+title Use Case Diagram - CrimeSketch-ID
+left to right direction
+actor "Client\n(Operator)" as C
+actor "Administrator\n(single)" as A
+A --|> C
+rectangle "CrimeSketch-ID" {
+  usecase "Sign in / Sign out" as U1
+  usecase "Search by sketch or photo" as U2
+  usecase "Live camera matching\n(up to 10 faces)" as U3
+  usecase "Compare side by side" as U4
+  usecase "Manage candidates (CRUD)" as U5
+  usecase "Regenerate embedding" as U6
+  usecase "View history" as U7
+  usecase "View analytics / dashboard" as U8
+  usecase "Run evaluation" as U9
+  usecase "Apply calibrated threshold" as U10
+  usecase "Edit profile / settings" as U11
+  usecase "Create client account" as U12
+  usecase "Activate / deactivate client" as U13
+  usecase "Reset client password" as U14
+  usecase "Delete client + purge workspace" as U15
+  usecase "Switch workspace" as U16
+  usecase "Detect faces" as U20
+  usecase "Extract embedding" as U21
+  usecase "Rank by similarity" as U22
+}
+C --> U1
+C --> U2
+C --> U3
+C --> U4
+C --> U5
+C --> U7
+C --> U8
+C --> U9
+C --> U11
+A --> U12
+A --> U13
+A --> U14
+A --> U15
+A --> U16
+A --> U10
+U5 ..> U6 : <<extend>>
+U9 ..> U10 : <<extend>>
+U2 ..> U20 : <<include>>
+U3 ..> U20 : <<include>>
+U20 ..> U21 : <<include>>
+U21 ..> U22 : <<include>>
+U2 ..> U4 : <<extend>>
+@enduml

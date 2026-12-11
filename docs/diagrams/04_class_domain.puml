@@ -1,0 +1,68 @@
+@startuml
+!include style.iuml
+title Class Diagram - domain documents
+class User {
+ user_id : str
+ username : str
+ email : str
+ password_hash : str
+ role : admin|operator
+ is_active : bool
+ last_login : datetime
+}
+class Candidate {
+ candidate_id : str
+ owner_id : str
+ name, age, gender
+ description, notes
+ reference_image_path
+ embedding : float[]
+ embedding_model : str
+ status : str
+}
+class SearchHistory {
+ search_id : str
+ owner_id : str
+ search_type : SKETCH|IMAGE|WEBCAM
+ image_path : str
+ face_count : int
+ processing_time : float
+ status : str
+}
+class DetectedFace {
+ face_doc_id : str
+ bounding_box : int[4]
+ embedding : float[]
+ embedding_model : str
+ detector : str
+ confidence : float
+ match_status : match|unknown|unmatched
+ match_threshold : float
+ margin : float
+}
+class SearchResult {
+ similarity_score : float
+ distance : float
+ rank : int
+ is_match : bool
+}
+class EvaluationRun {
+ run_id : str
+ query_kind : str
+ top_1/5/10/50_accuracy
+ average_search_time
+ calibration : dict
+}
+class SystemSettings {
+ top_k : int
+ max_webcam_faces : int
+ match_threshold : float?
+ sketch_threshold : float?
+}
+User "1" --> "*" Candidate : owns
+User "1" --> "*" SearchHistory : owns
+SearchHistory "1" *-- "*" DetectedFace
+DetectedFace "1" *-- "*" SearchResult
+Candidate "1" <-- "*" SearchResult : ranked
+User "1" --> "*" EvaluationRun
+@enduml

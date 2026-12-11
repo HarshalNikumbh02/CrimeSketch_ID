@@ -1,0 +1,39 @@
+@startuml
+!include style.iuml
+title DFD Level 1
+actor Client
+actor Admin
+rectangle "1.0 Authenticate" as P1
+rectangle "2.0 Preprocess + detect" as P2
+rectangle "3.0 Extract embedding" as P3
+rectangle "4.0 Match + rank" as P4
+rectangle "5.0 Manage candidates" as P5
+rectangle "6.0 History + analytics" as P6
+rectangle "7.0 Evaluate + calibrate" as P7
+rectangle "8.0 Manage clients" as P8
+database "D1 users" as D1
+database "D2 candidates" as D2
+database "D3 search_history / faces / results" as D3
+database "D4 evaluation_runs / settings" as D4
+Client --> P1
+P1 <--> D1
+Client --> P2 : image / frame
+P2 --> P3 : face crops
+P3 --> P4 : query embedding
+D2 --> P4 : reference embeddings
+P4 --> D3 : results
+P4 --> Client : ranked leads
+Client --> P5
+P5 <--> D2
+P5 --> P3 : reference image
+D3 --> P6
+P6 --> Client
+D2 --> P7
+P7 --> D4
+Admin --> P7
+D4 --> P4 : thresholds
+Admin --> P8
+P8 <--> D1
+P8 --> D2 : purge / hand over
+P8 --> D3 : purge / hand over
+@enduml
