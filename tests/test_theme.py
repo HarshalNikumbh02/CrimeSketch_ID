@@ -86,3 +86,14 @@ class StylesheetTests(unittest.TestCase):
 
     def test_reduced_motion_is_still_respected(self):
         self.assertIn('prefers-reduced-motion:reduce', CSS)
+
+
+class ButtonContrastTests(unittest.TestCase):
+    """Regression: the primary button once had dark text on a dark fill in the light theme."""
+    def test_primary_button_text_uses_a_token_that_contrasts_with_its_fill(self):
+        self.assertIn('.btn-navy,.btn-primary{background:var(--btn-bg);color:var(--btn-ink)', CSS)
+        light = CSS.split(':root,[data-bs-theme=light]{')[1].split('}')[0]
+        dark = CSS.split('[data-bs-theme=dark]{')[1].split('}')[0]
+        self.assertRegex(light, r'--btn-bg:#0f172a;\s*--btn-ink:#ffffff')
+        self.assertRegex(dark, r'--btn-bg:#f4f4f5;\s*--btn-ink:#09090b')
+        self.assertRegex(light, r'--btn-hi-bg:#2f5bff;\s*--btn-hi-ink:#ffffff')

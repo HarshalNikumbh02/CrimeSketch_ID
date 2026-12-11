@@ -9,7 +9,7 @@
   --bad:#dc2626; --bad-soft:rgba(220,38,38,.1);
   --ok-ink:#047857; --warn-ink:#92400e; --bad-ink:#b91c1c; --info-ink:#0e7490; --info-soft:rgba(8,145,178,.12);
   --nav-bg:rgba(255,255,255,.8); --hover:rgba(15,23,42,.04); --glass:rgba(255,255,255,.92);
-  --btn-hi-bg:#0f172a; --btn-hi-ink:#ffffff; --placeholder:#94a3b8; --dot-off:#94a3b8;
+  --btn-bg:#0f172a; --btn-ink:#ffffff; --btn-hi-bg:#2f5bff; --btn-hi-ink:#ffffff; --placeholder:#94a3b8; --dot-off:#94a3b8;
   --glow-1:rgba(47,91,255,.10); --glow-2:rgba(5,150,105,.06); --shadow:rgba(15,23,42,.14);
   --h-from:#0f172a; --h-to:#475569; --em-to:#6d8bff; --vf-from:#ffffff; --vf-to:#e9edf6; --vf-ink:#334155;
   --radius:16px; --gutter:clamp(1rem,3vw,3rem); --ease:cubic-bezier(.2,.7,.2,1);
@@ -25,7 +25,7 @@
   --bad:#f87171; --bad-soft:rgba(248,113,113,.14);
   --ok-ink:#6ee7b7; --warn-ink:#fcd34d; --bad-ink:#fca5a5; --info-ink:#67e8f9; --info-soft:rgba(34,211,238,.14);
   --nav-bg:rgba(9,9,11,.74); --hover:var(--hover); --glass:rgba(23,23,28,.92);
-  --btn-hi-bg:#ffffff; --btn-hi-ink:#000000; --placeholder:#6b6b77; --dot-off:#4b4b57;
+  --btn-bg:#f4f4f5; --btn-ink:#09090b; --btn-hi-bg:#ffffff; --btn-hi-ink:#000000; --placeholder:#6b6b77; --dot-off:#4b4b57;
   --glow-1:rgba(108,140,255,.17); --glow-2:rgba(52,211,153,.07); --shadow:rgba(0,0,0,.6);
   --h-from:#ffffff; --h-to:#9a9aa6; --em-to:#b6c4ff; --vf-from:#16161c; --vf-to:#0c0c10; --vf-ink:#e4e4e7;
 }
@@ -104,8 +104,8 @@ code{color:var(--accent-2);background:var(--soft);padding:.1em .4em;border-radiu
 /* ---------- buttons ---------- */
 .btn{border-radius:10px;font-size:.88rem;font-weight:500;padding:.5rem .95rem;transition:transform .15s var(--ease),background .15s,border-color .15s,color .15s,box-shadow .2s}
 .btn:active{transform:scale(.97)}
-.btn-navy,.btn-primary{background:var(--ink);color:#09090b;border:1px solid var(--ink)}
-.btn-navy:hover,.btn-primary:hover{background:var(--btn-hi-bg);color:var(--btn-hi-ink);border-color:var(--btn-hi-bg);transform:translateY(-1px);box-shadow:0 8px 28px rgba(108,140,255,.35)}
+.btn-navy,.btn-primary{background:var(--btn-bg);color:var(--btn-ink);border:1px solid var(--btn-bg)}
+.btn-navy:hover,.btn-primary:hover{background:var(--btn-hi-bg);color:var(--btn-hi-ink);border-color:var(--btn-hi-bg);transform:translateY(-1px);box-shadow:0 8px 28px var(--accent-soft)}
 .btn-navy:disabled{opacity:.4;transform:none;box-shadow:none}
 .btn-outline-primary,.btn-outline-secondary,.btn-outline-success,.btn-outline-dark{background:transparent;color:var(--ink-2);border:1px solid var(--line-2)}
 .btn-outline-primary:hover,.btn-outline-secondary:hover,.btn-outline-success:hover,.btn-outline-dark:hover{background:var(--soft);color:var(--ink-strong);border-color:var(--muted)}
@@ -238,7 +238,8 @@ main{animation:fadeUp .5s var(--ease) both}
 .landing footer{border-top:1px solid var(--line);padding:2rem 0;color:var(--muted);font-size:.8rem}
 .cta-band{margin:4rem 0 0;padding:3rem;border-radius:24px;background:radial-gradient(600px 220px at 50% 0%,rgba(108,140,255,.28),transparent 70%),var(--card);border:1px solid var(--line-2);color:var(--ink);text-align:center}
 .cta-band h2{color:var(--ink);margin:0 auto 1.2rem}
-.cta-band .btn{background:var(--ink);color:#09090b;border-color:var(--ink)}
+.cta-band .btn{background:var(--btn-bg);color:var(--btn-ink);border-color:var(--btn-bg)}
+.cta-band .btn:hover{background:var(--btn-hi-bg);color:var(--btn-hi-ink);border-color:var(--btn-hi-bg)}
 @media(max-width:860px){.hero{grid-template-columns:1fr;padding-top:3rem}.steps,.features{grid-template-columns:1fr}.honest{grid-template-columns:1fr}.float-card{right:0}}
 
 /* ---------- auth ---------- */
@@ -291,3 +292,4 @@ tr.clickable-row:hover td{background:var(--hover)}
 
 .theme-toggle{background:none;border:1px solid var(--line-2);color:var(--ink-2);border-radius:10px;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,color .15s}
 .theme-toggle:hover{background:var(--soft);color:var(--ink-strong)}
+.btn-navy:focus,.btn-navy:active,.btn-primary:focus,.btn-primary:active,.btn-primary:focus-visible{background:var(--btn-hi-bg)!important;color:var(--btn-hi-ink)!important;border-color:var(--btn-hi-bg)!important}

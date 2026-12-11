@@ -85,6 +85,12 @@ python manage.py runserver
 ```
 Open http://127.0.0.1:8000/ . Webcam access works on `localhost` or HTTPS only.
 
+### If forget Username and password
+``` bash
+python manage.py list_users     # It lists every account with its role and whether it's active.
+python manage.py reset_password --username YOUR_USERNAME --activate     # If u want to change password of active user(admin) just replace USERNAME with that username, and reset new password
+```
+
 ## 6. Usage
 1. **Candidates → Add:** upload a consented/licensed reference image with a clear face; the embedding is extracted and stored. Optionally put images in `demo_images/` and run `python manage.py seed_demo_data` (creates "Demo Person NN"; nothing is fabricated).
 2. **Sketch Search:** upload JPG/PNG/WEBP (≤10 MB) → ranked candidates.
